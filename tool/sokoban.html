@@ -1,0 +1,2453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>推箱子 - 经典 Sokoban 益智游戏</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #1a1a1a;
+            --text-secondary: #6b7280;
+            --card-bg: #ffffff;
+            --card-border: #e5e7eb;
+            --chip-bg: #f9fafb;
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --shadow: rgba(0, 0, 0, 0.08);
+            --shadow-lg: rgba(0, 0, 0, 0.12);
+            --c: clamp(28px, calc((100vw - 90px) / 12), 44px);
+            --page-x: 20px;
+            --card-x: 18px;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #0f172a;
+                --text-color: #f1f5f9;
+                --text-secondary: #94a3b8;
+                --card-bg: #1e293b;
+                --card-border: #334155;
+                --chip-bg: #334155;
+                --primary: #818cf8;
+                --primary-hover: #6366f1;
+                --danger: #f87171;
+                --warning: #fbbf24;
+                --shadow: rgba(0, 0, 0, 0.3);
+                --shadow-lg: rgba(0, 0, 0, 0.5);
+            }
+        }
+        @media (max-width: 400px) {
+            :root { --page-x: 8px; --card-x: 10px; }
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            padding: 24px var(--page-x) 40px;
+            transition: background-color 0.3s ease, color 0.3s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ========== 主布局 ========== */
+        .page { max-width: 560px; margin: 0 auto; }
+        #stage { width: fit-content; max-width: 100%; margin: 0 auto; }
+
+        .mini-mode #stage {
+            position: fixed;
+            z-index: 9998;
+            margin: 0;
+            border-radius: 14px;
+            border: 1px solid var(--card-border);
+            background: var(--card-bg);
+            box-shadow: 0 18px 50px var(--shadow-lg);
+            overflow: hidden;
+        }
+        body.mini-mode { overflow: hidden; --c: 24px; }
+        @media (max-width: 400px) {
+            body.mini-mode { --c: 21px; }
+        }
+        .disguised #stage,
+        .disguised .modal { visibility: hidden; }
+
+        /* ========== 小窗拖拽条 ========== */
+        .mini-bar { display: none; }
+        .mini-mode .mini-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            cursor: grab;
+            background: var(--chip-bg);
+            border-bottom: 1px solid var(--card-border);
+            touch-action: none;
+            font-size: 0.78em;
+            font-weight: 600;
+        }
+        .mini-mode .mini-bar:active { cursor: grabbing; }
+        .mini-grip { color: var(--text-secondary); font-size: 0.9em; letter-spacing: 1px; }
+        .mini-title { flex: 1; white-space: nowrap; }
+        .mini-bar button {
+            border: 1px solid var(--card-border);
+            background: var(--card-bg);
+            color: var(--text-color);
+            border-radius: 6px;
+            padding: 1px 6px;
+            font-size: 0.74em;
+            cursor: pointer;
+            line-height: 1.6;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .mini-bar button:hover { border-color: var(--primary); color: var(--primary); }
+        .mini-bar button:disabled { opacity: 0.4; cursor: not-allowed; }
+        .mini-bar .fake-btn { background: var(--danger); border-color: var(--danger); color: #fff; }
+        .mini-bar .fake-btn:hover { opacity: 0.88; color: #fff; }
+
+        /* ========== 卡片 ========== */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 18px var(--card-x) 20px;
+            box-shadow: 0 6px 24px var(--shadow);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+        .mini-mode .card { border: none; box-shadow: none; border-radius: 0; padding: 6px 7px 8px; }
+        .mini-mode .head h1 { font-size: 1.12em; }
+        .mini-mode .scorebox { gap: 5px; }
+        .mini-mode .chip { min-width: 34px; padding: 3px 8px; border-radius: 8px; }
+        .mini-mode .chip-label { font-size: 0.6em; }
+        .mini-mode .chip-value { font-size: 1em; }
+        .mini-mode .board { margin-top: 6px; border-radius: 8px; }
+
+        /* ========== 隐身档 ========== */
+        body.mini-mode {
+            --card-bg: #181b1f;
+            --card-border: #262a2f;
+            --chip-bg: #1d2125;
+            --text-color: #d7dbe0;
+            --text-secondary: #868d94;
+            --shadow-lg: rgba(0, 0, 0, 0);
+        }
+        body.mini-mode #stage {
+            border-color: #2a2f35;
+            box-shadow: none;
+            opacity: 0.64;
+            transition: opacity 0.28s ease;
+        }
+        body.mini-mode #stage:hover,
+        body.mini-mode #stage:active { opacity: 1; }
+        body.mini-mode .head .titles { display: none; }
+        body.mini-mode .head { justify-content: flex-end; }
+        body.mini-mode .chip {
+            min-width: 0;
+            padding: 1px 0 1px 2px;
+            background: transparent;
+            border-color: transparent;
+        }
+        body.mini-mode .chip-label { display: none; }
+        body.mini-mode .chip-value { font-size: 0.76em; font-weight: 600; color: var(--text-secondary); }
+        body.mini-mode .mini-bar { background: transparent; border-bottom-color: #21252a; padding-bottom: 3px; }
+        body.mini-mode .mini-grip,
+        body.mini-mode .mini-title {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            color: #565d64;
+            font-weight: 400;
+            letter-spacing: 0;
+        }
+        body.mini-mode .mini-grip { font-size: 0.72em; }
+        body.mini-mode .mini-title { font-size: 0.66em; }
+        body.mini-mode .mini-bar button { background: transparent; border-color: #2a2f35; color: #848b93; }
+        body.mini-mode .mini-bar button:hover { border-color: #3a4149; color: #aeb6bd; }
+        body.mini-mode .mini-bar .fake-btn,
+        body.mini-mode .mini-bar .fake-btn:hover { background: transparent; color: #848b93; }
+        body.mini-mode .chip.bump .chip-value { animation: none; }
+        body.mini-mode .board { filter: grayscale(1) brightness(0.82); }
+        body.mini-mode .status,
+        body.mini-mode .settings,
+        body.mini-mode .ctrl,
+        body.mini-mode .dpad,
+        body.mini-mode .hint { display: none; }
+
+        .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+        .head .titles { min-width: 0; }
+        .head h1 { font-size: 2em; font-weight: 800; line-height: 1.1; }
+        .tagline { color: var(--text-secondary); font-size: 0.86em; margin-top: 3px; }
+        .mini-mode .tagline { display: none; }
+
+        .scorebox { display: flex; gap: 8px; }
+        .chip {
+            background: var(--chip-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 5px 12px;
+            text-align: center;
+            min-width: 54px;
+        }
+        .chip-label { display: block; font-size: 0.7em; color: var(--text-secondary); letter-spacing: 1px; }
+        .chip-value { font-size: 1.25em; font-weight: 800; font-variant-numeric: tabular-nums; }
+        .chip.bump .chip-value { animation: bump 0.3s ease; }
+        @keyframes bump { 30% { transform: scale(1.25); color: var(--primary); } }
+
+        /* ========== 状态条 ========== */
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-top: 12px;
+            padding: 8px 12px;
+            background: var(--chip-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 9px;
+            font-size: 0.88em;
+            font-weight: 600;
+        }
+        .status .badge {
+            flex-shrink: 0;
+            background: var(--primary);
+            color: #fff;
+            border-radius: 6px;
+            padding: 1px 7px;
+            font-size: 0.85em;
+        }
+        .status.warn { border-color: var(--warning); color: var(--warning); }
+        .status.warn .badge { background: var(--warning); color: #fff; }
+        .status.done { border-color: #22c55e; color: #16a34a; }
+        .status.done .badge { background: #22c55e; color: #fff; }
+        #statusText { flex: 1; min-width: 0; }
+
+        /* ========== 设置 ========== */
+        .settings { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+        .settings label { display: flex; align-items: center; gap: 5px; font-size: 0.8em; color: var(--text-secondary); }
+        .settings select {
+            border: 1px solid var(--card-border);
+            background: var(--chip-bg);
+            color: var(--text-color);
+            border-radius: 7px;
+            padding: 5px 8px;
+            font-size: 0.95em;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+            max-width: min(380px, calc(100vw - 100px));
+        }
+        .settings select:focus { border-color: var(--primary); }
+
+        /* ========== 按钮 ========== */
+        .ctrl { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+        .ctrl button {
+            border: 1px solid var(--card-border);
+            background: var(--chip-bg);
+            color: var(--text-color);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 0.82em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .ctrl button:hover { border-color: var(--primary); color: var(--primary); }
+        .ctrl button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .ctrl button.primary:hover { background: var(--primary-hover); color: #fff; }
+        .ctrl button:disabled { opacity: 0.4; cursor: not-allowed; }
+        .ctrl button.slack { background: var(--danger); border-color: var(--danger); color: #fff; }
+        .ctrl button.slack:hover { background: #b02a37; color: #fff; }
+        .ctrl button.on { border-color: var(--primary); color: var(--primary); }
+        @media (pointer: coarse) { .ctrl .slack { display: none; } }
+
+        /* ========== 棋盘 ========== */
+        .board {
+            display: block;
+            width: calc(var(--c) * 12);
+            height: calc(var(--c) * 12);
+            margin: 12px auto 0;
+            border-radius: 10px;
+            box-shadow: 0 3px 14px var(--shadow);
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        /* ========== 方向键 ========== */
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 46px);
+            grid-template-rows: repeat(3, 38px);
+            gap: 5px;
+            justify-content: center;
+            margin: 12px auto 0;
+        }
+        .dpad button {
+            border: 1px solid var(--card-border);
+            background: var(--chip-bg);
+            color: var(--text-color);
+            border-radius: 8px;
+            font-size: 1.05em;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.12s ease, border-color 0.12s ease;
+        }
+        .dpad button:hover { border-color: var(--primary); color: var(--primary); }
+        .dpad button:active { background: var(--primary); color: #fff; }
+        .dpad .up { grid-area: 1 / 2; }
+        .dpad .left { grid-area: 2 / 1; }
+        .dpad .mid { grid-area: 2 / 2; border: none; background: transparent; cursor: default; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 0.7em; }
+        .dpad .mid:hover { border: none; color: var(--text-secondary); }
+        .dpad .right { grid-area: 2 / 3; }
+        .dpad .down { grid-area: 3 / 2; }
+
+        .hint { text-align: center; color: var(--text-secondary); font-size: 0.8em; margin-top: 11px; line-height: 1.6; }
+
+        /* ========== 说明区 ========== */
+        .page-extra { margin-top: 22px; }
+        .guide {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 14px 18px;
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+        .guide summary { cursor: pointer; font-weight: 700; font-size: 0.95em; list-style: none; position: relative; }
+        .guide summary::before { content: '▸'; position: absolute; left: -16px; top: 0; color: var(--primary); transition: transform 0.2s; }
+        .guide[open] summary::before { transform: rotate(90deg); }
+        .guide ul { margin: 10px 0 0 18px; color: var(--text-secondary); font-size: 0.88em; line-height: 1.9; }
+        .guide kbd {
+            background: var(--chip-bg);
+            border: 1px solid var(--card-border);
+            border-bottom-width: 2px;
+            border-radius: 5px;
+            padding: 1px 6px;
+            font-size: 0.85em;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        }
+        .footer-tip { text-align: center; color: var(--text-secondary); font-size: 0.82em; margin-top: 16px; line-height: 1.6; }
+        .back-link { text-align: center; margin-top: 18px; }
+        .back-link a {
+            display: inline-block;
+            padding: 9px 18px;
+            background: var(--primary);
+            color: #fff;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.92em;
+            transition: background-color 0.2s ease;
+        }
+        .back-link a:hover { background: var(--primary-hover); }
+        .mini-mode .page-extra { display: none; }
+
+        /* ========== 弹窗 ========== */
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 30000;
+            padding: 20px;
+        }
+        .modal.show { display: flex; }
+        .modal-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 26px 28px;
+            max-width: 350px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+        }
+        .modal-card h2 { font-size: 1.5em; margin-bottom: 8px; }
+        .modal-card p { color: var(--text-secondary); font-size: 0.92em; margin-bottom: 16px; line-height: 1.7; }
+        .modal-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+        .modal-btns button {
+            border: 1px solid var(--card-border);
+            background: var(--chip-bg);
+            color: var(--text-color);
+            border-radius: 8px;
+            padding: 8px 16px;
+            font-size: 0.9em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .modal-btns button:hover { border-color: var(--primary); color: var(--primary); }
+        .modal-btns button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .modal-btns button.primary:hover { background: var(--primary-hover); color: #fff; }
+
+        /* ========== 老板键：假装写代码 ========== */
+        .fake {
+            position: fixed;
+            inset: 0;
+            z-index: 20000;
+            background: #1e1e2e;
+            color: #cdd6f4;
+            display: none;
+            flex-direction: column;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        .fake.show { display: flex; }
+        .fake-top {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            background: #181825;
+            border-bottom: 1px solid #313244;
+            gap: 10px;
+            font-size: 0.8em;
+            color: #a6adc8;
+        }
+        .fake-dots { display: flex; gap: 6px; }
+        .fake-dots span { width: 11px; height: 11px; border-radius: 50%; }
+        .fake-dots .r { background: #f38ba8; }
+        .fake-dots .y { background: #f9e2af; }
+        .fake-dots .g { background: #a6e3a1; }
+        .fake-tab { background: #1e1e2e; color: #cdd6f4; padding: 3px 14px; border-radius: 6px 6px 0 0; font-family: ui-monospace, Menlo, Consolas, monospace; }
+        .fake-top .spacer { flex: 1; }
+        .fake-body { flex: 1; display: flex; min-height: 0; }
+        .fake-side {
+            width: 170px;
+            background: #181825;
+            border-right: 1px solid #313244;
+            padding: 10px 0;
+            font-size: 0.8em;
+            color: #a6adc8;
+            overflow: hidden;
+            line-height: 1.9;
+        }
+        .fake-side .tree { padding: 0 12px; }
+        .fake-side .tree div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .fake-side .tree .dir { color: #89b4fa; }
+        .fake-side .tree .file { padding-left: 16px; }
+        .fake-side .tree .sel { background: #313244; color: #cdd6f4; border-radius: 4px; padding-left: 8px; }
+        .fake-editor { flex: 1; display: flex; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; overflow: auto; padding-bottom: 40px; }
+        .fake-gutter { width: 46px; flex-shrink: 0; text-align: right; color: #585b70; padding: 12px 8px 0 0; user-select: none; white-space: pre; }
+        .fake-code { flex: 1; padding: 12px 16px 0 8px; white-space: pre; min-width: 520px; }
+        .fake-code .cm { color: #6c7086; font-style: italic; }
+        .fake-code .kw { color: #cba6f7; }
+        .fake-code .tp { color: #89dceb; }
+        .fake-code .fn { color: #89b4fa; }
+        .fake-code .st { color: #a6e3a1; }
+        .fake-code .nm { color: #f9e2af; }
+        .fake-code .cur { background: rgba(137, 180, 250, 0.18); }
+        .fake-code .cur::after {
+            content: '';
+            display: inline-block;
+            width: 2px;
+            height: 13px;
+            background: #f38ba8;
+            vertical-align: text-bottom;
+            animation: blink 1s steps(1) infinite;
+            margin-left: 1px;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+        .fake-status {
+            display: flex;
+            gap: 18px;
+            padding: 4px 14px;
+            background: #181825;
+            border-top: 1px solid #313244;
+            color: #a6adc8;
+            font-size: 0.75em;
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+            white-space: nowrap;
+        }
+        .fake-status .ok { color: #a6e3a1; }
+        .fake-status .err { color: #f38ba8; }
+    </style>
+</head>
+
+<body>
+  <main class="page">
+    <div id="stage">
+      <div class="mini-bar" id="miniBar">
+        <span class="mini-grip">⠿</span>
+        <span class="mini-title">推箱子 · 小窗</span>
+        <button type="button" id="miniUndo" title="撤销 (U)">撤销</button>
+        <button type="button" id="miniNew" title="重置本关 (R)">重开</button>
+        <button type="button" class="fake-btn" id="miniFake" title="老板来了！假装写代码 (`)">伪装</button>
+        <button type="button" id="miniExit" title="退出小窗模式 (M)">✕</button>
+      </div>
+
+      <div class="card">
+        <div class="head">
+          <div class="titles">
+            <h1>推箱子</h1>
+            <p class="tagline">把所有箱子推到目标点，只能推不能拉，经典 100 关从 3 箱到 46 箱</p>
+          </div>
+          <div class="scorebox">
+            <div class="chip" id="chipMoves"><span class="chip-label">步数</span><span class="chip-value" id="statMoves">0</span></div>
+            <div class="chip"><span class="chip-label">推动</span><span class="chip-value" id="statPush">0</span></div>
+            <div class="chip" id="chipBest"><span class="chip-label">最佳</span><span class="chip-value" id="statBest">—</span></div>
+          </div>
+        </div>
+
+        <div class="status" id="status">
+          <span class="badge" id="statusBadge">第 1 关</span>
+          <span id="statusText">已归位 0 / 1</span>
+        </div>
+
+        <div class="settings">
+          <label>关卡
+            <select id="levelSel"></select>
+          </label>
+        </div>
+
+        <div class="ctrl">
+          <button type="button" id="undoBtn" disabled>↶ 撤销</button>
+          <button type="button" id="resetBtn">↺ 重置</button>
+          <button type="button" id="prevBtn">◀ 上一关</button>
+          <button type="button" id="nextBtn">下一关 ▶</button>
+          <button type="button" id="soundBtn">🔇 音效</button>
+          <button type="button" class="slack" id="slackBtn">🐟 摸鱼小窗 (M)</button>
+        </div>
+
+        <canvas class="board" id="board"></canvas>
+
+        <div class="dpad">
+          <button type="button" class="up" data-dir="up" aria-label="上">↑</button>
+          <button type="button" class="left" data-dir="left" aria-label="左">←</button>
+          <button type="button" class="mid" aria-hidden="true">✥</button>
+          <button type="button" class="right" data-dir="right" aria-label="右">→</button>
+          <button type="button" class="down" data-dir="down" aria-label="下">↓</button>
+        </div>
+
+        <p class="hint">方向键 / WASD 移动 · 也可点方向按钮或点击角色相邻的格子 · 箱子只能推，别卡死角</p>
+      </div>
+    </div>
+
+    <div class="page-extra">
+      <details class="guide" open>
+        <summary>玩法与摸鱼说明</summary>
+        <ul>
+          <li><b>规则</b>：把所有<b>木箱推到圆形目标点</b>即过关。只能推、不能拉，一次只能推一个箱子；箱子后面是墙或另一个箱子就推不动</li>
+          <li><b>关卡</b>：内置 100 关经典关卡（3~46 箱，分入门 / 进阶 / 高手 / 大师 / 地狱五档），由 16×16 数字矩阵转换并逐一静态校验；33 关标注求解器实测的精确最短步数，共 42 关由程序导出解法并逐关回放验证可通关。通关关卡会标 ★ 并记录你的最佳步数，进度自动保存在本地</li>
+          <li><b>辅助</b>：无限撤销、重置本关、箱子卡进非目标角落时自动警告（仍可继续或撤销）；关卡下拉按 10 关分组，可看每关箱数与最短步数作为挑战目标</li>
+          <li><b>操作</b>：<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>U</kbd> / <kbd>Z</kbd> 撤销 · <kbd>R</kbd> 重置 · <kbd>[</kbd> <kbd>]</kbd> 切关</li>
+          <li><b>摸鱼小窗</b>：按 <kbd>M</kbd> 或点「摸鱼小窗」，页面变成可拖动的小窗口，棋盘灰阶隐身，拖到角落继续推</li>
+          <li><b>老板键</b>：按 <kbd>`</kbd>（Esc 键下方）一键切换到「假装写代码」界面，再按 <kbd>`</kbd> 或 <kbd>Esc</kbd> 回来</li>
+        </ul>
+      </details>
+      <div class="footer-tip">💡 提示：贴着墙的箱子只能沿墙推；先把最远的箱子送到位，再处理近的，别把自己堵死。</div>
+      <div class="back-link"><a href="./index.html">返回工具列表</a></div>
+    </div>
+  </main>
+
+  <!-- 通关弹窗 -->
+  <div class="modal" id="winModal">
+    <div class="modal-card">
+      <h2>🎉 过关啦！</h2>
+      <p id="winText">所有箱子都归位了。</p>
+      <div class="modal-btns">
+        <button type="button" id="winReplay">再推一次</button>
+        <button type="button" class="primary" id="winNext">下一关</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 老板键：假装在写代码 -->
+  <div class="fake" id="fake">
+    <div class="fake-top">
+      <div class="fake-dots"><span class="r"></span><span class="y"></span><span class="g"></span></div>
+      <span class="fake-tab">sokoban-solver.ts</span>
+      <span class="spacer"></span>
+      <span class="running">● tsc --watch · 编译中</span>
+    </div>
+    <div class="fake-body">
+      <div class="fake-side">
+        <div class="tree">
+          <div class="dir">▼ sokoban</div>
+          <div class="file sel">sokoban-solver.ts</div>
+          <div class="file">level-parser.ts</div>
+          <div class="file">deadlock.ts</div>
+          <div class="file">renderer.ts</div>
+          <div class="dir">▼ engine</div>
+          <div class="file">bfs.ts</div>
+          <div class="file">state-key.ts</div>
+          <div class="dir">▼ levels</div>
+          <div class="file">microban.json</div>
+          <div class="dir">▼ tests</div>
+          <div class="file">solvable.spec.ts</div>
+          <div class="file">push.spec.ts</div>
+        </div>
+      </div>
+      <div class="fake-editor">
+        <div class="fake-gutter" id="fakeGutter"></div>
+        <div class="fake-code" id="fakeCode"></div>
+      </div>
+    </div>
+    <div class="fake-status">
+      <span>sokoban-solver.ts</span>
+      <span class="ok">● Watching</span>
+      <span>行 <span id="fakeLine">28</span>，列 4</span>
+      <span>空格: 4</span>
+      <span>TypeScript 5.4</span>
+      <span class="err">0 错误</span>
+      <span id="fakeClock"></span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ================= 关卡：经典 100 关（外部 16×16 数字矩阵转换，全部静态校验 + 推动式求解器验证） ================= */
+      var LEVELS = [
+        { name: "入门", best: 10, boxes: 4, map: [
+          "########",
+          "###.####",
+          "### ####",
+          "###$ $.#",
+          "#. $@###",
+          "####$###",
+          "####.###",
+          "########"
+        ] },
+        { name: "入门", best: 89, boxes: 3, map: [
+          "#########",
+          "#@  #####",
+          "# $$#####",
+          "# $ ###.#",
+          "### ###.#",
+          "###    .#",
+          "##   #  #",
+          "##   ####",
+          "#########"
+        ] },
+        { name: "入门", best: 114, boxes: 4, map: [
+          "##########",
+          "##     ###",
+          "##$###   #",
+          "# @ $  $ #",
+          "# ..# $ ##",
+          "##..#   ##",
+          "##########"
+        ] },
+        { name: "进阶", best: 33, boxes: 5, map: [
+          "######",
+          "##  ##",
+          "#@$ ##",
+          "##$ ##",
+          "## $ #",
+          "#.$  #",
+          "#..*.#",
+          "######"
+        ] },
+        { name: "入门", best: 50, boxes: 3, map: [
+          "########",
+          "##@ ####",
+          "## $  ##",
+          "### # ##",
+          "#.# #  #",
+          "#.$  # #",
+          "#.   $ #",
+          "########"
+        ] },
+        { name: "进阶", best: null, boxes: 5, map: [
+          "#############",
+          "####     ####",
+          "#   .### ####",
+          "# # #    ####",
+          "# # $ $#. ###",
+          "# #  *  # ###",
+          "# .#$ $ # ###",
+          "##    # # ###",
+          "## ###.    @#",
+          "##     ##   #",
+          "#############"
+        ] },
+        { name: "进阶", best: 79, boxes: 5, map: [
+          "##########",
+          "####  # @#",
+          "###   #  #",
+          "###$ $ $ #",
+          "### $##  #",
+          "### $ # ##",
+          "#.....  ##",
+          "##########"
+        ] },
+        { name: "进阶", best: 44, boxes: 5, map: [
+          "##########",
+          "####    ##",
+          "##. $## ##",
+          "#..$ $  @#",
+          "#.. $ $ ##",
+          "######  ##",
+          "##########"
+        ] },
+        { name: "进阶", best: null, boxes: 6, map: [
+          "###########",
+          "##  ##   ##",
+          "##   $   ##",
+          "##$ ### $##",
+          "## #...# ##",
+          "## #...# ##",
+          "# $  $  $ #",
+          "#     # @ #",
+          "###########"
+        ] },
+        { name: "进阶", best: 34, boxes: 5, map: [
+          "########",
+          "###    #",
+          "###$$$ #",
+          "#@ $.. #",
+          "# $...##",
+          "####  ##",
+          "########"
+        ] },
+        { name: "入门", best: 57, boxes: 4, map: [
+          "############",
+          "##  ####   #",
+          "# $ ####$  #",
+          "#  $.... $ #",
+          "##    # @ ##",
+          "############"
+        ] },
+        { name: "入门", best: 29, boxes: 4, map: [
+          "########",
+          "###  @##",
+          "#  $. ##",
+          "#  .$. #",
+          "### *$ #",
+          "###   ##",
+          "########"
+        ] },
+        { name: "入门", best: 56, boxes: 4, map: [
+          "########",
+          "###..###",
+          "### .###",
+          "##  $.##",
+          "## $  ##",
+          "#  #$$ #",
+          "#  @   #",
+          "########"
+        ] },
+        { name: "进阶", best: 55, boxes: 6, map: [
+          "########",
+          "#  #   #",
+          "# $..$ #",
+          "#@$.* ##",
+          "# $..$ #",
+          "#  #   #",
+          "########"
+        ] },
+        { name: "进阶", best: 72, boxes: 6, map: [
+          "########",
+          "##    ##",
+          "# $ $$ #",
+          "#......#",
+          "# $$ $ #",
+          "### @###",
+          "########"
+        ] },
+        { name: "进阶", best: null, boxes: 6, map: [
+          "##########",
+          "###    ###",
+          "### $    #",
+          "### $ ## #",
+          "#... $   #",
+          "#...$#$ ##",
+          "#### # $ #",
+          "####  @  #",
+          "##########"
+        ] },
+        { name: "入门", best: 64, boxes: 4, map: [
+          "#########",
+          "#    ####",
+          "# $$$####",
+          "#  #..###",
+          "##  ..$ #",
+          "## @    #",
+          "#########"
+        ] },
+        { name: "进阶", best: null, boxes: 6, map: [
+          "##########",
+          "###   #. #",
+          "###  $...#",
+          "##  $ #*.#",
+          "## ##$# ##",
+          "#   $  $ #",
+          "#   #    #",
+          "#######@ #",
+          "##########"
+        ] },
+        { name: "高手", best: 129, boxes: 7, map: [
+          "##########",
+          "##.... ###",
+          "###...$###",
+          "#  $#$ $ #",
+          "# $$  #$ #",
+          "#    #   #",
+          "#### @ ###",
+          "##########"
+        ] },
+        { name: "高手", best: null, boxes: 8, map: [
+          "#######",
+          "#..$..#",
+          "#..#..#",
+          "# $$$ #",
+          "#  $  #",
+          "# $$$ #",
+          "#  #@ #",
+          "#######"
+        ] },
+        { name: "高手", best: null, boxes: 7, map: [
+          "###########",
+          "#### ...###",
+          "####....###",
+          "#  ###$ ###",
+          "# $ $  $$ #",
+          "#@ $ $    #",
+          "#   ###   #",
+          "###########"
+        ] },
+        { name: "进阶", best: null, boxes: 6, map: [
+          "#########",
+          "#      ##",
+          "# #$$  ##",
+          "# ...# ##",
+          "##...$ ##",
+          "## ## $ #",
+          "##$  $  #",
+          "##  #  @#",
+          "#########"
+        ] },
+        { name: "进阶", best: 82, boxes: 6, map: [
+          "##########",
+          "###   ####",
+          "#   $ $  #",
+          "# $   $ @#",
+          "###$$#####",
+          "###  ..###",
+          "###....###",
+          "##########"
+        ] },
+        { name: "大师", best: null, boxes: 11, map: [
+          "##############",
+          "#    #####  .#",
+          "#  $ $ ###...#",
+          "# #  $ ###  .#",
+          "#  $$$   $ @.#",
+          "###  $  $#  .#",
+          "###  $#$ #...#",
+          "####     #  .#",
+          "##############"
+        ] },
+        { name: "进阶", best: null, boxes: 6, map: [
+          "###########",
+          "######.   #",
+          "##  #..## #",
+          "##  $..   #",
+          "##  # .# ##",
+          "### ##$#  #",
+          "# $    $$ #",
+          "# #$#  #  #",
+          "#@  #######",
+          "###########"
+        ] },
+        { name: "高手", best: null, boxes: 8, map: [
+          "#############",
+          "##   ##  ####",
+          "## $        #",
+          "###$### ##  #",
+          "##  ## * # ##",
+          "## $...... ##",
+          "## ### . # ##",
+          "#     $###$##",
+          "#   #    $@##",
+          "#####$# #####",
+          "#####   #####",
+          "#############"
+        ] },
+        { name: "高手", best: null, boxes: 10, map: [
+          "###############",
+          "#######       #",
+          "####### # # # #",
+          "#######  $ $# #",
+          "#######   $   #",
+          "#..#  ## $ $# #",
+          "#..   ## $ $  #",
+          "#..#  ## ######",
+          "#..# # $ $ ####",
+          "#..     $  ####",
+          "#  ### @ ######",
+          "###############"
+        ] },
+        { name: "地狱", best: null, boxes: 34, map: [
+          "################",
+          "#####  #########",
+          "#  $ $ #########",
+          "#   $  ###*.*.*#",
+          "## $ $ ###.*.*.#",
+          "##$ $  #  *.*.*#",
+          "##@$ $    .*.*##",
+          "##$ $  #  *.*.*#",
+          "## $ $ ###.*.*.#",
+          "#   $  ###*.*.*#",
+          "#  $ $ #########",
+          "#####  #########",
+          "################"
+        ] },
+        { name: "进阶", best: null, boxes: 6, map: [
+          "#########",
+          "#......##",
+          "#  $ # ##",
+          "# $ # $ #",
+          "##$ $ $ #",
+          "##  @   #",
+          "#########"
+        ] },
+        { name: "进阶", best: 83, boxes: 5, map: [
+          "############",
+          "###   .    #",
+          "#   ##$##  #",
+          "# @$. . .$##",
+          "## $##$## ##",
+          "##    .   ##",
+          "############"
+        ] },
+        { name: "进阶", best: 83, boxes: 5, map: [
+          "#########",
+          "####.  @#",
+          "#  $$$  #",
+          "#.##.##.#",
+          "#   $   #",
+          "#  $.# ##",
+          "####   ##",
+          "#########"
+        ] },
+        { name: "进阶", best: 61, boxes: 5, map: [
+          "########",
+          "##. ..##",
+          "##. $.##",
+          "###  $##",
+          "# $  $ #",
+          "# #$## #",
+          "#   @  #",
+          "########"
+        ] },
+        { name: "大师", best: null, boxes: 13, map: [
+          "##############",
+          "#####    #####",
+          "###   #$   ###",
+          "###   $   $$ #",
+          "### $$ #$    #",
+          "####   $   $ #",
+          "###### #$#####",
+          "#..@ #$  #####",
+          "#.#..  $######",
+          "#....$# ######",
+          "#....   ######",
+          "##############"
+        ] },
+        { name: "地狱", best: null, boxes: 17, map: [
+          "###############",
+          "#      #      #",
+          "# $ #$ # $##$ #",
+          "# #  $ #      #",
+          "#   ##$#$##$$ #",
+          "# # # ... #   #",
+          "# $  . # .$ # #",
+          "# $#@$...# #  #",
+          "#    . # .  $ #",
+          "# ##.$###$. # #",
+          "# # $..... ## #",
+          "#             #",
+          "###############"
+        ] },
+        { name: "进阶", best: 162, boxes: 5, map: [
+          "##########",
+          "#   ##  ##",
+          "# # $ $ ##",
+          "#  *.#  ##",
+          "## #.@.###",
+          "##$###*###",
+          "#        #",
+          "#   ## # #",
+          "######   #",
+          "##########"
+        ] },
+        { name: "大师", best: null, boxes: 12, map: [
+          "###############",
+          "#      ########",
+          "# $$   ########",
+          "#  $ $$$ ######",
+          "## ## ...    ##",
+          "## #@#...###$ #",
+          "## # $...     #",
+          "## # $...$ # ##",
+          "#  ##### ### ##",
+          "#      $   $ ##",
+          "###########  ##",
+          "###############"
+        ] },
+        { name: "进阶", best: 89, boxes: 6, map: [
+          "#########",
+          "#### @ ##",
+          "####$$$##",
+          "####   ##",
+          "#   .#$##",
+          "# $.$. .#",
+          "#  #.#.##",
+          "#########"
+        ] },
+        { name: "大师", best: null, boxes: 12, map: [
+          "############",
+          "#... #     #",
+          "#..  # ##  #",
+          "#..     #  #",
+          "#..  # $## #",
+          "#... #$ $  #",
+          "######  $$ #",
+          "###  $ $$  #",
+          "##@ $$$  # #",
+          "### $ ##   #",
+          "###        #",
+          "############"
+        ] },
+        { name: "高手", best: null, boxes: 8, map: [
+          "###########",
+          "#       ###",
+          "#  $ $ $###",
+          "## #$## ###",
+          "## .. ..###",
+          "###.. .. ##",
+          "### ##$# ##",
+          "###$ $ $  #",
+          "###      @#",
+          "###########"
+        ] },
+        { name: "大师", best: null, boxes: 11, map: [
+          "###############",
+          "#@  ########  #",
+          "## $       $  #",
+          "## # #  ####  #",
+          "##  $   ####$##",
+          "##$ ## # $ $ ##",
+          "## $  $#     ##",
+          "#   #      # ##",
+          "#   #####$#####",
+          "#####   #   ###",
+          "#####...  $ ###",
+          "#####....#  ###",
+          "#####....######",
+          "###############"
+        ] },
+        { name: "进阶", best: 116, boxes: 6, map: [
+          "##########",
+          "######   #",
+          "## .. $# #",
+          "## #.*   #",
+          "## *.#$ ##",
+          "# $  $  ##",
+          "#   ## @##",
+          "##########"
+        ] },
+        { name: "高手", best: null, boxes: 7, map: [
+          "#############",
+          "#   ###  #  #",
+          "# $     $ @ #",
+          "## #$##.##  #",
+          "##  ...*. $ #",
+          "## $# #.# # #",
+          "###    $    #",
+          "###  ########",
+          "#############"
+        ] },
+        { name: "大师", best: null, boxes: 15, map: [
+          "###############",
+          "##########@####",
+          "#####....#$ ###",
+          "#####....# $ ##",
+          "#####.... $  ##",
+          "##### ...#   ##",
+          "###### ##### ##",
+          "# $ $   $  #  #",
+          "#    $$   $ $ #",
+          "### $ $ $  ####",
+          "####   $ $ ####",
+          "####  #########",
+          "###############"
+        ] },
+        { name: "高手", best: 126, boxes: 7, map: [
+          "###########",
+          "####   ####",
+          "##  @$ $ ##",
+          "#  ## ## ##",
+          "# $.#.$   #",
+          "# #.#*#   #",
+          "# $...  ###",
+          "###$# #####",
+          "###   #####",
+          "###########"
+        ] },
+        { name: "大师", best: null, boxes: 13, map: [
+          "###############",
+          "#######  ######",
+          "#######    #  #",
+          "####### $$    #",
+          "#######$#  #  #",
+          "#  #. .. ###$##",
+          "#  #.#*.$     #",
+          "#  #.#.*# #   #",
+          "# $$....# #####",
+          "# @$ # ## #####",
+          "# $$$#    #####",
+          "#    ##########",
+          "###############"
+        ] },
+        { name: "地狱", best: null, boxes: 27, map: [
+          "###############",
+          "#  ############",
+          "# $  ##########",
+          "# $ $  ########",
+          "# $ $ $  ######",
+          "# $ $ $    ####",
+          "# $ $  #   ####",
+          "# $  ## $$$ ###",
+          "#@ ####     ###",
+          "## # #.$$$$$.##",
+          "## ###.......##",
+          "##   .*******.#",
+          "#####.........#",
+          "###############"
+        ] },
+        { name: "高手", best: null, boxes: 8, map: [
+          "###########",
+          "# @#  #####",
+          "# $$  $   #",
+          "#  #.##$# #",
+          "##$#...   #",
+          "## ...##$##",
+          "#  ##.##  #",
+          "#  $  $   #",
+          "#  #   #  #",
+          "###########"
+        ] },
+        { name: "高手", best: null, boxes: 9, map: [
+          "###########",
+          "#### @ ####",
+          "#### $ ####",
+          "####$.$####",
+          "####.$.####",
+          "## .$.$.###",
+          "#  $.$.$  #",
+          "#    .    #",
+          "###########"
+        ] },
+        { name: "地狱", best: null, boxes: 40, map: [
+          "#############",
+          "#  $ $ $.*..#",
+          "# $ $ $ *...#",
+          "#  $ $ $.*..#",
+          "# $ $ $ *...#",
+          "#  $ $ $.*..#",
+          "# $ $ $ *...#",
+          "#  $ $ $.*..#",
+          "# $ $ $ *...#",
+          "#  $ $ $.*..#",
+          "#@$ $ $ *...#",
+          "#############"
+        ] },
+        { name: "高手", best: null, boxes: 10, map: [
+          "###############",
+          "###############",
+          "###############",
+          "###########   #",
+          "########### # #",
+          "### $ $ $ $   #",
+          "### #.#.#.#@$##",
+          "###.......   ##",
+          "### # # # #$###",
+          "### $ $ $ $   #",
+          "########### # #",
+          "###########   #",
+          "###############",
+          "###############"
+        ] },
+        { name: "高手", best: null, boxes: 9, map: [
+          "#########",
+          "#  .$ ###",
+          "# .$.$  #",
+          "#*$.$.@ #",
+          "# .$.$ ##",
+          "#  .$  ##",
+          "#########"
+        ] },
+        { name: "大师", best: null, boxes: 11, map: [
+          "################",
+          "##########   ###",
+          "########## * ###",
+          "#          .   #",
+          "# $$$$****$...@#",
+          "#          .   #",
+          "########## * ###",
+          "##########   ###",
+          "################"
+        ] },
+        { name: "高手", best: null, boxes: 9, map: [
+          "#############",
+          "######  #####",
+          "#@$    $  $ #",
+          "#$### $ # # #",
+          "#  #  # $   #",
+          "# $#    # ###",
+          "#  $ #$#   ##",
+          "#......... ##",
+          "########   ##",
+          "#############"
+        ] },
+        { name: "高手", best: null, boxes: 8, map: [
+          "#############",
+          "##   ##  ####",
+          "## $        #",
+          "###$### ##  #",
+          "##  ## * # ##",
+          "## $...... ##",
+          "## ### . # ##",
+          "#     $###$##",
+          "#   #    $@##",
+          "#####$# #####",
+          "#####   #####",
+          "#############"
+        ] },
+        { name: "进阶", best: null, boxes: 6, map: [
+          "###########",
+          "#    #    #",
+          "# $@$$$$$ #",
+          "#         #",
+          "##### #####",
+          "####.  ####",
+          "####.  ####",
+          "####...####",
+          "####.  ####",
+          "###########"
+        ] },
+        { name: "大师", best: null, boxes: 12, map: [
+          "#########",
+          "### @ ###",
+          "### $ ###",
+          "### . ###",
+          "#   *   #",
+          "# ***** #",
+          "#   *   #",
+          "###$*$###",
+          "### . ###",
+          "### * ###",
+          "### . ###",
+          "#########"
+        ] },
+        { name: "地狱", best: null, boxes: 21, map: [
+          "##############",
+          "#.           #",
+          "#.$ $ $ $ $  #",
+          "#.#########  #",
+          "#.#.* $ ..$*##",
+          "#.# $ $ *.$@##",
+          "#.#.  $ ..$$##",
+          "#.#########.##",
+          "#.          ##",
+          "#.#$#$#$#$#$##",
+          "#.          ##",
+          "##############"
+        ] },
+        { name: "高手", best: null, boxes: 10, map: [
+          "##############",
+          "#..  #     ###",
+          "#..  # $  $  #",
+          "#..  #$####  #",
+          "#..    @ ##  #",
+          "#..  # #  $ ##",
+          "###### ##$ $ #",
+          "### $  $ $ $ #",
+          "###    #     #",
+          "##############"
+        ] },
+        { name: "高手", best: null, boxes: 8, map: [
+          "##############",
+          "########  ####",
+          "#   ##.....  #",
+          "#  $  ##...# #",
+          "##  $  ### # #",
+          "## # $  #    #",
+          "##  # $  #   #",
+          "##   # $  #  #",
+          "##    # $ # ##",
+          "#####  # $  ##",
+          "######  # $ ##",
+          "#######@#   ##",
+          "##############"
+        ] },
+        { name: "地狱", best: null, boxes: 32, map: [
+          "##############",
+          "#..########..#",
+          "#*.*.....*.*.#",
+          "# $ $ $ $ $ $#",
+          "#$ $ $@$ $ $ #",
+          "# $ $ $ $ $ $#",
+          "#$ $ $ $ $ $ #",
+          "#.*.*.....*.*#",
+          "#..########..#",
+          "##############"
+        ] },
+        { name: "进阶", best: 76, boxes: 6, map: [
+          "############",
+          "#####   ####",
+          "####  .* $ #",
+          "#### #.#   #",
+          "#    .*.#@##",
+          "# # ##$## ##",
+          "#     $ $ ##",
+          "##  #   ####",
+          "############"
+        ] },
+        { name: "高手", best: null, boxes: 8, map: [
+          "#########",
+          "#    ####",
+          "# $  ####",
+          "# $*..* #",
+          "# *..*$ #",
+          "####  $ #",
+          "#### @  #",
+          "#########"
+        ] },
+        { name: "高手", best: 64, boxes: 7, map: [
+          "#########",
+          "####.  ##",
+          "# $.$.  #",
+          "#@$# #$ #",
+          "# $. .  #",
+          "####$#$ #",
+          "###. .  #",
+          "#########"
+        ] },
+        { name: "高手", best: null, boxes: 9, map: [
+          "############",
+          "#    ... $ #",
+          "# $$$*** $@#",
+          "#    ... $ #",
+          "############"
+        ] },
+        { name: "进阶", best: 108, boxes: 5, map: [
+          "##########",
+          "##       #",
+          "#   #$#$ #",
+          "# $$  .$.#",
+          "# @###...#",
+          "##########"
+        ] },
+        { name: "进阶", best: 137, boxes: 6, map: [
+          "##########",
+          "##  ######",
+          "##$ ##  ##",
+          "#  $@$  ##",
+          "#   ##$ ##",
+          "###.## ###",
+          "##...$ $ #",
+          "###..    #",
+          "##########"
+        ] },
+        { name: "地狱", best: null, boxes: 17, map: [
+          "################",
+          "#...###  #######",
+          "#...###  $  ####",
+          "#....## $  $####",
+          "##....##   $  ##",
+          "###... ## $ $ ##",
+          "# ##    #  $  ##",
+          "#  ## # ### ####",
+          "# $ # #$  $    #",
+          "#  $ @ $    $  #",
+          "#   # $ $$ $ ###",
+          "#  ######  #####",
+          "# ##############",
+          "################"
+        ] },
+        { name: "高手", best: null, boxes: 8, map: [
+          "#######",
+          "#. . .#",
+          "# $$$ #",
+          "#.$@$.#",
+          "# $$$ #",
+          "#. . .#",
+          "#######"
+        ] },
+        { name: "高手", best: null, boxes: 8, map: [
+          "###########",
+          "#######  ##",
+          "#     $  ##",
+          "#   $##@$##",
+          "##$#...# ##",
+          "## $...  ##",
+          "## #. .# ##",
+          "##   # #$ #",
+          "##$  $    #",
+          "##  #######",
+          "###########"
+        ] },
+        { name: "进阶", best: null, boxes: 5, map: [
+          "############",
+          "####   #   #",
+          "####       #",
+          "#####*### ##",
+          "#   ...   ##",
+          "# # #*###$##",
+          "# $    $   #",
+          "#####@ #   #",
+          "############"
+        ] },
+        { name: "地狱", best: null, boxes: 16, map: [
+          "################",
+          "#...############",
+          "#...###   ######",
+          "#....   $$######",
+          "#....  #  #   ##",
+          "#..#$#### #$#  #",
+          "## $  #     $$ #",
+          "#  $# @ $ $$#  #",
+          "# $ $ $ #   $ ##",
+          "#   #  $ ##   ##",
+          "######   #######",
+          "################"
+        ] },
+        { name: "大师", best: null, boxes: 15, map: [
+          "###############",
+          "###.#      ####",
+          "##..# $  $ #  #",
+          "#...# ## $ #  #",
+          "#.....  #$$   #",
+          "##....$    #$ #",
+          "#### #######  #",
+          "#   $        ##",
+          "#  $ #  $# $ ##",
+          "# $### $ # $$ #",
+          "#   @#  ##    #",
+          "###############"
+        ] },
+        { name: "大师", best: null, boxes: 12, map: [
+          "###############",
+          "########  #   #",
+          "######## $$...#",
+          "##        #...#",
+          "## ######$#...#",
+          "## #      #...#",
+          "#  # #$ $ #####",
+          "# # $ $ $ #####",
+          "# @  $ #  #####",
+          "#####$ $$ #####",
+          "#####     #####",
+          "###############"
+        ] },
+        { name: "高手", best: null, boxes: 7, map: [
+          "############",
+          "########   #",
+          "###    . $ #",
+          "# $  #$.#$##",
+          "#  #  @.#  #",
+          "## ####.   #",
+          "## $  #*####",
+          "## ## #.  ##",
+          "##     .# ##",
+          "####$     ##",
+          "####  ######",
+          "############"
+        ] },
+        { name: "进阶", best: 169, boxes: 6, map: [
+          "############",
+          "#####  #####",
+          "#    $   $ #",
+          "#  $#$##   #",
+          "### #.*. ###",
+          "### ... @###",
+          "#### #$#####",
+          "####   #####",
+          "############"
+        ] },
+        { name: "进阶", best: 106, boxes: 6, map: [
+          "###########",
+          "####    . #",
+          "#  $ $ $. #",
+          "#  .####.##",
+          "# $.$ $ @##",
+          "#  .  #####",
+          "###########"
+        ] },
+        { name: "入门", best: 96, boxes: 4, map: [
+          "###########",
+          "###   #####",
+          "###$.$#####",
+          "#   . $   #",
+          "# ##$## @ #",
+          "#   . #####",
+          "### . #####",
+          "###   #####",
+          "###########"
+        ] },
+        { name: "进阶", best: 173, boxes: 6, map: [
+          "###########",
+          "## @ ######",
+          "## #..*   #",
+          "## ...#   #",
+          "##$## $ $ #",
+          "#   #$#####",
+          "#   $   ###",
+          "##### # ###",
+          "#####   ###",
+          "###########"
+        ] },
+        { name: "大师", best: null, boxes: 11, map: [
+          "##############",
+          "######    ####",
+          "####   ##  ###",
+          "####$##  # ###",
+          "##     ..# ###",
+          "#  $#$#*.# ###",
+          "# $$@ #.*# ###",
+          "#  $$ #..#   #",
+          "##    #..$   #",
+          "####$##. # ###",
+          "####  ###  ###",
+          "#####     ####",
+          "##############"
+        ] },
+        { name: "高手", best: null, boxes: 9, map: [
+          "#############",
+          "######  #  ##",
+          "######  $$ ##",
+          "###### $#  ##",
+          "#...### #  ##",
+          "#.  #  $ #  #",
+          "#.    $ $ $ #",
+          "#.  #  $ #  #",
+          "#...### #  ##",
+          "###### $   ##",
+          "######@ #  ##",
+          "#############"
+        ] },
+        { name: "大师", best: null, boxes: 14, map: [
+          "################",
+          "###########    #",
+          "########### ## #",
+          "#.. ##### $  # #",
+          "#..     $   $# #",
+          "#..  ## ##   # #",
+          "#.. ## $ #$ $# #",
+          "#.. #     $  # #",
+          "#.. #  $ ###$  #",
+          "#.. # $ $  $ ###",
+          "### ## # $    ##",
+          "###    #@## $ ##",
+          "###########  ###",
+          "################"
+        ] },
+        { name: "大师", best: null, boxes: 12, map: [
+          "###############",
+          "###############",
+          "###### @ ######",
+          "####  $ $  ####",
+          "#### *.*.* ####",
+          "#### .$ $. ####",
+          "#### *.*.* ####",
+          "####  $ $  ####",
+          "#########  ####",
+          "###############"
+        ] },
+        { name: "地狱", best: null, boxes: 23, map: [
+          "################",
+          "## @ * * * #  ##",
+          "##$#  * *  #   #",
+          "## # * * *     #",
+          "## #  * *  ## ##",
+          "## # * * * ## ##",
+          "## #  * *  ## ##",
+          "## # * * * ## ##",
+          "## #  * *  ## ##",
+          "## # * . * ## ##",
+          "## ##########  #",
+          "#              #",
+          "#   #########  #",
+          "################"
+        ] },
+        { name: "地狱", best: null, boxes: 16, map: [
+          "###############",
+          "##    #  ##  ##",
+          "##$$$ # $$  $##",
+          "## $  #  .... #",
+          "##  $  #$.##. #",
+          "##  # $# ....##",
+          "##$ $  #$.##. #",
+          "# $  $ @$.... #",
+          "#   ###  ######",
+          "###############"
+        ] },
+        { name: "大师", best: null, boxes: 11, map: [
+          "##############",
+          "######       #",
+          "######  $#$# #",
+          "#######  # $ #",
+          "##   # $  $  #",
+          "## $     ### #",
+          "#   #$####   #",
+          "#    $ ### ###",
+          "#####.. @# ###",
+          "####...$ $$ ##",
+          "####...#    ##",
+          "####...#######",
+          "##############"
+        ] },
+        { name: "地狱", best: null, boxes: 46, map: [
+          "################",
+          "#  #######..####",
+          "# $ $ $  #....##",
+          "# $   $$ #***.##",
+          "# $ $ $  #..*.##",
+          "#  $ $ $ #*.*.##",
+          "## $ $ $ .*.*.##",
+          "#  $ $ $ .*.*.@#",
+          "#  $ $ $ #*.*.##",
+          "# $ $ $  #..*.##",
+          "# $   $$ #***.##",
+          "# $ $ $  #....##",
+          "#  #######..####",
+          "################"
+        ] },
+        { name: "地狱", best: null, boxes: 17, map: [
+          "################",
+          "#######   ######",
+          "#   ##.   ######",
+          "#  $#..  #######",
+          "##  ...#$$ #####",
+          "## $.#.$       #",
+          "## $###$## # $ #",
+          "##   #     $$# #",
+          "###$$# ##$#$   #",
+          "##... $@ $   ###",
+          "##...#$#   #####",
+          "##...  #########",
+          "################"
+        ] },
+        { name: "大师", best: null, boxes: 14, map: [
+          "#############",
+          "##  ####    #",
+          "##*   * **  #",
+          "# $ *    *# #",
+          "# .   ###   #",
+          "######   #@##",
+          "# * . *  ** #",
+          "#   #   #   #",
+          "##*   * #$# #",
+          "##  #####   #",
+          "#############"
+        ] },
+        { name: "高手", best: null, boxes: 10, map: [
+          "###########",
+          "##   #   ##",
+          "## $$$$$ ##",
+          "## $ $ $ ##",
+          "# $  @   ##",
+          "# $ #### ##",
+          "#  #..... #",
+          "##  ..... #",
+          "###########"
+        ] },
+        { name: "高手", best: null, boxes: 10, map: [
+          "###############",
+          "####     ######",
+          "#### $ $ ######",
+          "########..#####",
+          "######..*.  $ #",
+          "#  $@$....#$$ #",
+          "#   $ #$###   #",
+          "#####       ###",
+          "#######  ######",
+          "#######  ######",
+          "###############"
+        ] },
+        { name: "进阶", best: 80, boxes: 6, map: [
+          "##########",
+          "#   ######",
+          "# $ .. $ #",
+          "##$ ..$$@#",
+          "##  .. $ #",
+          "##########"
+        ] },
+        { name: "进阶", best: 81, boxes: 6, map: [
+          "############",
+          "###   ######",
+          "###$#.     #",
+          "# $ ...# $ #",
+          "#@ $.#*$   #",
+          "####    ####",
+          "############"
+        ] },
+        { name: "高手", best: null, boxes: 9, map: [
+          "###############",
+          "#####   #######",
+          "#   $ @ #######",
+          "#  $ #.########",
+          "##$ ##.##  ####",
+          "##  ..... $#  #",
+          "## $##.##  #$ #",
+          "##   #.##     #",
+          "#### $ ##### ##",
+          "#### #$     $ #",
+          "####    ###   #",
+          "###############"
+        ] },
+        { name: "大师", best: null, boxes: 11, map: [
+          "#######",
+          "#  *  #",
+          "# @.$ #",
+          "# $.  #",
+          "#*.***#",
+          "#  *  #",
+          "# $*$ #",
+          "#  .  #",
+          "#######"
+        ] },
+        { name: "大师", best: null, boxes: 15, map: [
+          "################",
+          "###    #  ######",
+          "### #$  $ ######",
+          "#  $  ##..#  ###",
+          "# #  $ #..$ $  #",
+          "# $$  $#..  #  #",
+          "##  #  ...#$   #",
+          "##$ @ #...# $  #",
+          "##    #...$   ##",
+          "## ##$ ###   ###",
+          "##   $     #####",
+          "##  ############",
+          "################"
+        ] },
+        { name: "地狱", best: null, boxes: 17, map: [
+          "##############",
+          "####......  ##",
+          "#   .....#  ##",
+          "#  #...... ###",
+          "## ####$##$###",
+          "#@$  $ $   ###",
+          "# $$    ##   #",
+          "# #  $$##  # #",
+          "#   $  # $$  #",
+          "#  $  $   #$ #",
+          "####   # $ $ #",
+          "####   #     #",
+          "##############"
+        ] },
+        { name: "大师", best: null, boxes: 13, map: [
+          "###############",
+          "#######       #",
+          "#######$ $$$  #",
+          "#######   # $ #",
+          "#######   $@$ #",
+          "#######$ $ # ##",
+          "#####   $#$# ##",
+          "##### #  #   ##",
+          "#...  # $# ####",
+          "#.....   # ####",
+          "#.....# $# ####",
+          "########   ####",
+          "###############"
+        ] },
+        { name: "大师", best: null, boxes: 14, map: [
+          "##############",
+          "##   ###    ##",
+          "## $ $ #$ #$##",
+          "#  $ @ $  $ ##",
+          "# #  ## #....#",
+          "#  ## $ #.##.#",
+          "##  $    ....#",
+          "## $$ #$#....#",
+          "##   #   #$ ##",
+          "###### $    ##",
+          "#########  ###",
+          "##############"
+        ] },
+        { name: "大师", best: null, boxes: 11, map: [
+          "###############",
+          "#  ############",
+          "#  ############",
+          "#    ##     ###",
+          "#..#    $$# ###",
+          "#..  ##   $ ###",
+          "#..#  ##$# $  #",
+          "#..   # @$ $  #",
+          "#..#  # $ $   #",
+          "# .   # $ $ ###",
+          "#  #  #   #####",
+          "#  #    #######",
+          "###############"
+        ] },
+        { name: "大师", best: null, boxes: 11, map: [
+          "################",
+          "#########     ##",
+          "########  $##  #",
+          "#######  #   $ #",
+          "####### #  # # #",
+          "####### $ $  $ #",
+          "######### #$#  #",
+          "###  $ $      ##",
+          "###@..$ **.#####",
+          "####......######",
+          "################"
+        ] }
+      ];
+
+      /* ================= 常量与状态 ================= */
+      var KEY_DATA = 'sokobanDataV2';   // v2：100 关经典版，避免与旧 14 关进度错位
+      var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+      var cur = 0;                 // 当前关卡索引
+      var data = { cur: 0, best: {}, sound: false };
+      var L = null;                // 当前关卡解析结果
+      var W = 0, H = 0;
+      var walls, goals, floor, boxes, player;
+      var moves = 0, pushes = 0, facing = 'down';
+      var over = false, stuck = false;
+      var history = [];            // [{player, pushed, moves, pushes, facing}]
+      var winPulse = 0, winAnimId = null;
+      var soundOn = false, audioCtx = null;
+
+      var canvas = document.getElementById('board');
+      var ctx = canvas.getContext('2d');
+      var stage = document.getElementById('stage');
+      var view = { size: 0, cell: 0, ox: 0, oy: 0 };
+
+      /* ================= 存储 ================= */
+      function lsGet(k, d) {
+        try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; }
+      }
+      function lsSet(k, v) {
+        try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { }
+      }
+      function saveData() { lsSet(KEY_DATA, data); }
+
+      /* ================= 关卡解析 ================= */
+      function parseLevel(idx) {
+        var map = LEVELS[idx].map;
+        var w = 0, y, x;
+        for (y = 0; y < map.length; y++) w = Math.max(w, map[y].length);
+        var h = map.length;
+        var wa = new Set(), go = new Set(), fl = new Set(), bo = new Set();
+        var pl = -1;
+        for (y = 0; y < h; y++) {
+          for (x = 0; x < w; x++) {
+            var i = y * w + x;
+            var ch = x < map[y].length ? map[y][x] : '#';  // 补齐部分视为墙
+            if (ch === '#') { wa.add(i); continue; }
+            fl.add(i);
+            if (ch === '.' || ch === '*' || ch === '+') go.add(i);
+            if (ch === '$' || ch === '*') bo.add(i);
+            if (ch === '@' || ch === '+') pl = i;
+          }
+        }
+        return { w: w, h: h, walls: wa, goals: go, floor: fl, boxes: bo, player: pl };
+      }
+
+      /* ================= 音效 ================= */
+      function tone(freq, start, dur, vol, type) {
+        var t = audioCtx.currentTime + start;
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type || 'triangle';
+        o.frequency.setValueAtTime(freq, t);
+        o.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.5), t + dur);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t); o.stop(t + dur + 0.02);
+      }
+      function playSound(kind) {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          if (kind === 'push') { tone(190, 0, 0.11, 0.13, 'sine'); tone(120, 0.04, 0.12, 0.08, 'triangle'); }
+          else if (kind === 'win') { tone(523, 0, 0.16, 0.12, 'sine'); tone(659, 0.12, 0.16, 0.12, 'sine'); tone(784, 0.24, 0.28, 0.12, 'sine'); }
+        } catch (e) { }
+      }
+
+      /* ================= 绘制 ================= */
+      function isDark() { return window.matchMedia('(prefers-color-scheme: dark)').matches; }
+      function colors() {
+        return isDark() ? {
+          outer: '#1a2336', floor: '#24304a', floorLine: 'rgba(190, 208, 240, 0.09)',
+          wallA: '#5a6a86', wallB: '#33405a', wallEdge: '#7a8bab',
+          goal: '#fbbf24', boxA: '#d69a5c', boxB: '#96602c', boxEdge: '#f0c08a', boxLine: 'rgba(90, 50, 16, 0.6)',
+          boxDoneA: '#4ade80', boxDoneB: '#15803d', boxDoneEdge: '#86efac',
+          playerA: '#a5b4fc', playerB: '#4f46e5', playerEdge: '#c7d2fe'
+        } : {
+          outer: '#ded3bb', floor: '#f7f2e6', floorLine: 'rgba(120, 95, 55, 0.11)',
+          wallA: '#9c8a6c', wallB: '#6f6049', wallEdge: '#b9a887',
+          goal: '#f59e0b', boxA: '#e0a866', boxB: '#b2753a', boxEdge: '#8a5424', boxLine: 'rgba(110, 65, 25, 0.55)',
+          boxDoneA: '#4ade80', boxDoneB: '#16a34a', boxDoneEdge: '#15803d',
+          playerA: '#818cf8', playerB: '#4338ca', playerEdge: '#312e81'
+        };
+      }
+
+      function layoutCanvas() {
+        var rect = canvas.getBoundingClientRect();
+        if (!rect.width) return;
+        var dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        view.size = rect.width;
+        if (L) {
+          view.cell = rect.width / Math.max(W, H);
+          view.ox = (rect.width - W * view.cell) / 2;
+          view.oy = (rect.height - H * view.cell) / 2;
+        }
+        draw();
+      }
+
+      function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function px(x) { return view.ox + x * view.cell; }
+      function py(y) { return view.oy + y * view.cell; }
+
+      function drawWall(x, y, C, c) {
+        var p = c * 0.06, s = c - p * 2;
+        var g = ctx.createLinearGradient(px(x), py(y), px(x) + s, py(y) + s);
+        g.addColorStop(0, C.wallA); g.addColorStop(1, C.wallB);
+        ctx.fillStyle = g;
+        roundRect(px(x) + p, py(y) + p, s, s, c * 0.14);
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = C.wallEdge;
+        ctx.stroke();
+      }
+
+      function drawGoal(x, y, C, c) {
+        var cxp = px(x) + c / 2, cyp = py(y) + c / 2;
+        ctx.save();
+        ctx.strokeStyle = C.goal;
+        ctx.lineWidth = Math.max(2, c * 0.075);
+        ctx.beginPath();
+        ctx.arc(cxp, cyp, c * 0.28, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = C.goal;
+        ctx.beginPath();
+        ctx.arc(cxp, cyp, c * 0.09, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawBox(x, y, done, isStuck, C, c) {
+        var p = c * 0.13, s = c - p * 2;
+        var bx = px(x) + p, by = py(y) + p;
+        var g = ctx.createLinearGradient(bx, by, bx + s, by + s);
+        g.addColorStop(0, done ? C.boxDoneA : C.boxA);
+        g.addColorStop(1, done ? C.boxDoneB : C.boxB);
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.32)';
+        ctx.shadowBlur = c * 0.2;
+        ctx.shadowOffsetY = c * 0.06;
+        ctx.fillStyle = g;
+        roundRect(bx, by, s, s, c * 0.12);
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = Math.max(1.5, c * 0.055);
+        ctx.strokeStyle = isStuck ? '#ef4444' : (done ? C.boxDoneEdge : C.boxEdge);
+        ctx.stroke();
+        // 木箱十字纹
+        ctx.lineWidth = Math.max(1, c * 0.035);
+        ctx.strokeStyle = done ? 'rgba(255,255,255,0.55)' : C.boxLine;
+        ctx.beginPath();
+        ctx.moveTo(bx + s * 0.16, by + s * 0.16); ctx.lineTo(bx + s * 0.84, by + s * 0.84);
+        ctx.moveTo(bx + s * 0.84, by + s * 0.16); ctx.lineTo(bx + s * 0.16, by + s * 0.84);
+        ctx.stroke();
+        if (done) {
+          // 归位打勾
+          ctx.lineWidth = Math.max(2, c * 0.075);
+          ctx.strokeStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(bx + s * 0.26, by + s * 0.52);
+          ctx.lineTo(bx + s * 0.45, by + s * 0.72);
+          ctx.lineTo(bx + s * 0.76, by + s * 0.3);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawPlayer(idx, C, c) {
+        var x = idx % W, y = (idx / W) | 0;
+        var cxp = px(x) + c / 2, cyp = py(y) + c / 2, r = c * 0.33;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.35)';
+        ctx.shadowBlur = c * 0.2;
+        ctx.shadowOffsetY = c * 0.06;
+        var g = ctx.createRadialGradient(cxp - r * 0.35, cyp - r * 0.4, r * 0.1, cxp, cyp, r);
+        g.addColorStop(0, C.playerA); g.addColorStop(1, C.playerB);
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(cxp, cyp, r, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = Math.max(1.5, c * 0.05);
+        ctx.strokeStyle = C.playerEdge;
+        ctx.stroke();
+        // 朝向：两只眼睛朝移动方向偏移
+        var d = DIRS[facing], ex = d[0] * r * 0.24, ey = d[1] * r * 0.24;
+        ctx.fillStyle = '#ffffff';
+        var er = r * 0.15;
+        ctx.beginPath(); ctx.arc(cxp - r * 0.3 + ex, cyp - r * 0.16 + ey, er, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cxp + r * 0.3 + ex, cyp - r * 0.16 + ey, er, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1e1b4b';
+        ctx.beginPath(); ctx.arc(cxp - r * 0.3 + ex * 1.5, cyp - r * 0.16 + ey * 1.5, er * 0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cxp + r * 0.3 + ex * 1.5, cyp - r * 0.16 + ey * 1.5, er * 0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function stuckSet() {
+        var out = new Set();
+        boxes.forEach(function (b) {
+          if (goals.has(b)) return;
+          var x = b % W, y = (b / W) | 0;
+          var up = isWallXY(x, y - 1), dn = isWallXY(x, y + 1);
+          var lf = isWallXY(x - 1, y), rt = isWallXY(x + 1, y);
+          if ((up || dn) && (lf || rt)) out.add(b);
+        });
+        return out;
+      }
+
+      function draw() {
+        if (!view.size || !L) return;
+        var C = colors(), c = view.cell, x, y, i;
+        ctx.clearRect(0, 0, view.size, view.size);
+        ctx.fillStyle = C.outer;
+        ctx.fillRect(0, 0, view.size, view.size);
+
+        // 地板 + 网格线
+        ctx.fillStyle = C.floor;
+        ctx.fillRect(view.ox, view.oy, W * c, H * c);
+        ctx.strokeStyle = C.floorLine;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (x = 0; x <= W; x++) { ctx.moveTo(px(x), py(0)); ctx.lineTo(px(x), py(H)); }
+        for (y = 0; y <= H; y++) { ctx.moveTo(px(0), py(y)); ctx.lineTo(px(W), py(y)); }
+        ctx.stroke();
+
+        var st = over ? new Set() : stuckSet();
+
+        // 墙
+        for (y = 0; y < H; y++) {
+          for (x = 0; x < W; x++) {
+            if (walls.has(y * W + x)) drawWall(x, y, C, c);
+          }
+        }
+        // 目标点
+        goals.forEach(function (g) { drawGoal(g % W, (g / W) | 0, C, c); });
+        // 箱子
+        boxes.forEach(function (b) {
+          drawBox(b % W, (b / W) | 0, goals.has(b), st.has(b), C, c);
+        });
+        // 通关脉冲光环
+        if (winPulse > 0) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(245, 158, 11, ' + (0.75 * (1 - winPulse)).toFixed(3) + ')';
+          ctx.lineWidth = Math.max(2, c * 0.09);
+          boxes.forEach(function (b) {
+            ctx.beginPath();
+            ctx.arc(px(b % W) + c / 2, py((b / W) | 0) + c / 2, c * (0.45 + winPulse * 0.55), 0, Math.PI * 2);
+            ctx.stroke();
+          });
+          ctx.restore();
+        }
+        // 玩家
+        drawPlayer(player, C, c);
+      }
+
+      function animateWin() {
+        var t0 = performance.now();
+        if (winAnimId) cancelAnimationFrame(winAnimId);
+        function step(t) {
+          var p = (t - t0) / 720;
+          winPulse = p < 1 ? p : 0;
+          draw();
+          if (p < 1) winAnimId = requestAnimationFrame(step);
+          else winAnimId = null;
+        }
+        winAnimId = requestAnimationFrame(step);
+      }
+
+      /* ================= 逻辑 ================= */
+      function isWallXY(x, y) {
+        if (x < 0 || x >= W || y < 0 || y >= H) return true;
+        return walls.has(y * W + x);
+      }
+
+      function isSolved() {
+        var done = 0;
+        boxes.forEach(function (b) { if (goals.has(b)) done++; });
+        return done === boxes.size;
+      }
+
+      function move(dx, dy) {
+        if (over || !L) return;
+        var pxx = player % W, pyy = (player / W) | 0;
+        var nx = pxx + dx, ny = pyy + dy;
+        if (isWallXY(nx, ny)) return;
+        var np = ny * W + nx;
+        var pushed = null;
+        if (boxes.has(np)) {
+          var bx = nx + dx, by = ny + dy;
+          if (isWallXY(bx, by)) return;
+          var bp = by * W + bx;
+          if (boxes.has(bp)) return;
+          boxes.delete(np);
+          boxes.add(bp);
+          pushed = { from: np, to: bp };
+        }
+        history.push({ player: player, pushed: pushed, moves: moves, pushes: pushes, facing: facing });
+        if (history.length > 2000) history.shift();
+        player = np;
+        moves++;
+        if (pushed) { pushes++; playSound('push'); }
+        facing = dx < 0 ? 'left' : (dx > 0 ? 'right' : (dy < 0 ? 'up' : 'down'));
+
+        if (isSolved()) finish();
+        updateUI();
+        draw();
+      }
+
+      function finish() {
+        over = true;
+        var b = data.best[cur];
+        var isNew = (b === undefined || moves < b);
+        if (isNew) data.best[cur] = moves;
+        data.cur = cur;
+        saveData();
+        buildLevelOptions();
+        playSound('win');
+        animateWin();
+        var extra = isNew ? ' 🏆 新纪录！' : '';
+        var ref = LEVELS[cur].best !== null
+          ? '官方最短 ' + LEVELS[cur].best + ' 步'
+          : '共 ' + LEVELS[cur].boxes + ' 箱 · 未标注最短';
+        document.getElementById('winText').textContent =
+          '第 ' + (cur + 1) + ' 关「' + LEVELS[cur].name + '」通关：' + moves + ' 步 / 推动 ' + pushes + ' 次' +
+          '（' + ref + '，你的最佳 ' + data.best[cur] + ' 步）' + extra;
+        document.getElementById('winNext').textContent = cur < LEVELS.length - 1 ? '下一关' : '回到第 1 关';
+        showModal('winModal');
+      }
+
+      function undo() {
+        if (!history.length) return;
+        if (winAnimId) { cancelAnimationFrame(winAnimId); winAnimId = null; winPulse = 0; }
+        hideModals();
+        var s = history.pop();
+        if (s.pushed) { boxes.delete(s.pushed.to); boxes.add(s.pushed.from); }
+        player = s.player; moves = s.moves; pushes = s.pushes; facing = s.facing;
+        over = false;
+        updateUI(); draw();
+      }
+
+      function loadLevel(idx) {
+        if (winAnimId) { cancelAnimationFrame(winAnimId); winAnimId = null; }
+        winPulse = 0;
+        cur = Math.min(LEVELS.length - 1, Math.max(0, idx));
+        L = parseLevel(cur);
+        W = L.w; H = L.h;
+        walls = L.walls; goals = L.goals; floor = L.floor;
+        boxes = new Set(L.boxes); player = L.player;
+        moves = 0; pushes = 0; facing = 'down';
+        over = false; history = [];
+        data.cur = cur; saveData();
+        hideModals();
+        buildLevelOptions();
+        layoutCanvas();
+        updateUI();
+      }
+
+      /* ================= UI ================= */
+      function buildLevelOptions() {
+        var sel = document.getElementById('levelSel');
+        sel.innerHTML = '';
+        var group = null;
+        LEVELS.forEach(function (lv, i) {
+          if (i % 10 === 0) {
+            group = document.createElement('optgroup');
+            group.label = '第 ' + (i + 1) + '–' + Math.min(i + 10, LEVELS.length) + ' 关';
+            sel.appendChild(group);
+          }
+          var o = document.createElement('option');
+          o.value = String(i);
+          var b = data.best[i];
+          o.textContent = (b !== undefined ? '★ ' : '') + (i + 1) + '. ' + lv.name + ' · ' + lv.boxes + ' 箱' +
+            (lv.best !== null ? ' · 最短 ' + lv.best + ' 步' : ' · 未标注') +
+            (b !== undefined ? ' · 你的最佳 ' + b + ' 步' : '');
+          group.appendChild(o);
+        });
+        sel.value = String(cur);
+      }
+
+      function updateUI() {
+        var done = 0;
+        boxes.forEach(function (b) { if (goals.has(b)) done++; });
+        document.getElementById('statMoves').textContent = moves;
+        document.getElementById('statPush').textContent = pushes;
+        document.getElementById('statBest').textContent = data.best[cur] !== undefined ? data.best[cur] : '—';
+
+        var status = document.getElementById('status');
+        var badge = document.getElementById('statusBadge');
+        var text = document.getElementById('statusText');
+        badge.textContent = '第 ' + (cur + 1) + ' 关';
+        status.className = 'status';
+        if (over) {
+          status.classList.add('done');
+          text.textContent = '🎉 全部归位！共 ' + moves + ' 步，推动 ' + pushes + ' 次';
+        } else {
+          stuck = stuckSet().size > 0;
+          if (stuck) { status.classList.add('warn'); text.textContent = '⚠ 有箱子卡进死角了，撤销 (U) 或重置 (R)'; }
+          else text.textContent = '「' + LEVELS[cur].name + '」 已归位 ' + done + ' / ' + boxes.size + ' 箱';
+        }
+
+        document.getElementById('undoBtn').disabled = history.length === 0;
+        document.getElementById('miniUndo').disabled = history.length === 0;
+        document.getElementById('prevBtn').disabled = cur === 0;
+        document.getElementById('nextBtn').disabled = cur === LEVELS.length - 1;
+        document.getElementById('levelSel').value = String(cur);
+      }
+
+      function showModal(id) { document.getElementById(id).classList.add('show'); }
+      function hideModals() { document.querySelectorAll('.modal').forEach(function (m) { m.classList.remove('show'); }); }
+
+      /* ================= 事件：棋盘点击（相邻格移动） ================= */
+      function cellFromEvent(e) {
+        var rect = canvas.getBoundingClientRect();
+        var xx = (e.clientX - rect.left) / rect.width * view.size;
+        var yy = (e.clientY - rect.top) / rect.height * view.size;
+        var x = Math.floor((xx - view.ox) / view.cell);
+        var y = Math.floor((yy - view.oy) / view.cell);
+        if (x < 0 || x >= W || y < 0 || y >= H) return null;
+        return { x: x, y: y };
+      }
+      canvas.addEventListener('click', function (e) {
+        var c = cellFromEvent(e);
+        if (!c) return;
+        var pxx = player % W, pyy = (player / W) | 0;
+        var dx = c.x - pxx, dy = c.y - pyy;
+        if (Math.abs(dx) + Math.abs(dy) !== 1) return;
+        move(dx, dy);
+      });
+
+      /* ================= 小窗 / 老板键 ================= */
+      function clampStagePos() {
+        var r = stage.getBoundingClientRect();
+        var l = parseFloat(stage.style.left), t = parseFloat(stage.style.top);
+        if (isNaN(l)) l = r.left;
+        if (isNaN(t)) t = r.top;
+        stage.style.left = Math.min(Math.max(0, l), Math.max(0, window.innerWidth - r.width)) + 'px';
+        stage.style.top = Math.min(Math.max(0, t), Math.max(0, window.innerHeight - r.height)) + 'px';
+      }
+
+      function toggleMini() {
+        var on = document.body.classList.toggle('mini-mode');
+        var miniTitle = document.querySelector('.mini-title');
+        if (on) {
+          if (miniTitle) miniTitle.textContent = 'npm · build --watch';
+          var r = stage.getBoundingClientRect();
+          stage.style.left = Math.max(8, window.innerWidth - r.width - 14) + 'px';
+          stage.style.top = Math.max(8, window.innerHeight - r.height - 14) + 'px';
+        } else {
+          stage.style.left = ''; stage.style.top = '';
+          if (miniTitle) miniTitle.textContent = '推箱子 · 小窗';
+          exitFake();
+        }
+        layoutCanvas();
+        window.setTimeout(function () {
+          layoutCanvas();
+          if (document.body.classList.contains('mini-mode')) clampStagePos();
+        }, 0);
+      }
+
+      function enterFake() {
+        document.body.classList.add('disguised');
+        document.getElementById('fake').classList.add('show');
+        updateFakeClock();
+        document.title = 'sokoban-solver.ts — 编辑中';
+      }
+      function exitFake() {
+        document.body.classList.remove('disguised');
+        document.getElementById('fake').classList.remove('show');
+        document.title = document.title.replace(/ — 编辑中$/, '');
+      }
+      function updateFakeClock() {
+        var now = new Date();
+        function p2(n) { return n < 10 ? '0' + n : '' + n; }
+        var el = document.getElementById('fakeClock');
+        if (el) el.textContent = now.getMonth() + 1 + '-' + p2(now.getDate()) + ' ' + p2(now.getHours()) + ':' + p2(now.getMinutes());
+      }
+
+      var drag = null;
+      var miniBar = document.getElementById('miniBar');
+      miniBar.addEventListener('pointerdown', function (e) {
+        if (e.target.closest('button')) return;
+        var r = stage.getBoundingClientRect();
+        drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+        miniBar.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      miniBar.addEventListener('pointermove', function (e) {
+        if (!drag) return;
+        stage.style.left = Math.min(Math.max(0, e.clientX - drag.dx), window.innerWidth - stage.offsetWidth) + 'px';
+        stage.style.top = Math.min(Math.max(0, e.clientY - drag.dy), window.innerHeight - stage.offsetHeight) + 'px';
+      });
+      miniBar.addEventListener('pointerup', function () { drag = null; });
+      miniBar.addEventListener('pointercancel', function () { drag = null; });
+
+      /* ================= 事件：按钮 / 键盘 ================= */
+      document.getElementById('undoBtn').addEventListener('click', undo);
+      document.getElementById('miniUndo').addEventListener('click', undo);
+      document.getElementById('resetBtn').addEventListener('click', function () { loadLevel(cur); });
+      document.getElementById('miniNew').addEventListener('click', function () { loadLevel(cur); });
+      document.getElementById('prevBtn').addEventListener('click', function () { loadLevel(cur - 1); });
+      document.getElementById('nextBtn').addEventListener('click', function () { loadLevel(cur + 1); });
+      document.getElementById('levelSel').addEventListener('change', function (e) { loadLevel(parseInt(e.target.value, 10)); });
+      document.getElementById('slackBtn').addEventListener('click', toggleMini);
+      document.getElementById('miniExit').addEventListener('click', toggleMini);
+      document.getElementById('miniFake').addEventListener('click', enterFake);
+      document.getElementById('winReplay').addEventListener('click', function () { loadLevel(cur); });
+      document.getElementById('winNext').addEventListener('click', function () { loadLevel(cur < LEVELS.length - 1 ? cur + 1 : 0); });
+      document.querySelectorAll('.modal').forEach(function (m) {
+        m.addEventListener('click', function (e) { if (e.target === m) hideModals(); });
+      });
+      document.querySelectorAll('.dpad button[data-dir]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var d = DIRS[btn.dataset.dir];
+          move(d[0], d[1]);
+        });
+      });
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest ? e.target.closest('button, select') : null;
+        if (t && t.blur) setTimeout(function () { t.blur(); }, 0);
+      });
+
+      var soundBtn = document.getElementById('soundBtn');
+      function refreshSoundBtn() {
+        soundBtn.textContent = soundOn ? '🔊 音效' : '🔇 音效';
+        soundBtn.classList.toggle('on', soundOn);
+      }
+      soundBtn.addEventListener('click', function () {
+        soundOn = !soundOn;
+        data.sound = soundOn; saveData();
+        refreshSoundBtn();
+        if (soundOn) playSound('push');
+      });
+
+      var KEYMAP = {
+        arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down',
+        arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right'
+      };
+      document.addEventListener('keydown', function (e) {
+        if (e.code === 'Backquote') {
+          e.preventDefault();
+          if (!e.repeat) {
+            var fakeOn = document.getElementById('fake').classList.contains('show');
+            if (fakeOn) exitFake(); else enterFake();
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          if (document.getElementById('fake').classList.contains('show')) { exitFake(); e.preventDefault(); }
+          else hideModals();
+          return;
+        }
+        if (document.body.classList.contains('disguised')) return;
+        var ae = document.activeElement, tag = ae ? ae.tagName : '';
+        if (tag === 'SELECT' || tag === 'INPUT') return;
+        var k = e.key.toLowerCase();
+        var dir = KEYMAP[k];
+        if (dir) {
+          var d = DIRS[dir];
+          move(d[0], d[1]);
+          e.preventDefault();
+          return;
+        }
+        if (e.repeat) return;
+        if (k === 'u' || k === 'z') { undo(); e.preventDefault(); }
+        else if (k === 'r') { loadLevel(cur); e.preventDefault(); }
+        else if (k === '[') { loadLevel(cur - 1); e.preventDefault(); }
+        else if (k === ']') { loadLevel(cur + 1); e.preventDefault(); }
+        else if (k === 'm') { toggleMini(); e.preventDefault(); }
+      });
+
+      window.addEventListener('resize', function () {
+        layoutCanvas();
+        if (document.body.classList.contains('mini-mode')) clampStagePos();
+      });
+      if (window.matchMedia) {
+        var mq = window.matchMedia('(prefers-color-scheme: dark)');
+        if (mq.addEventListener) mq.addEventListener('change', draw);
+        else if (mq.addListener) mq.addListener(draw);
+      }
+
+      /* ================= 老板键假代码 ================= */
+      var fakeLines = [
+        '<span class="cm">// 关卡可解性验证：推动式 Dijkstra（箱子集合 + 玩家位置）</span>',
+        '<span class="kw">import</span> { <span class="tp">Level</span>, <span class="tp">State</span> } <span class="kw">from</span> <span class="st">"./level-parser"</span>;',
+        '<span class="kw">import</span> { <span class="fn">inCorner</span> } <span class="kw">from</span> <span class="st">"./deadlock"</span>;',
+        '',
+        '<span class="kw">const</span> DIRS = [[-<span class="nm">1</span>, <span class="nm">0</span>], [<span class="nm">1</span>, <span class="nm">0</span>], [<span class="nm">0</span>, -<span class="nm">1</span>], [<span class="nm">0</span>, <span class="nm">1</span>]];',
+        '',
+        '<span class="kw">export function</span> <span class="fn">solve</span>(level: <span class="tp">Level</span>): <span class="tp">number</span> | <span class="tp">null</span> {',
+        '  <span class="kw">const</span> seen = <span class="kw">new</span> <span class="tp">Set</span>&lt;<span class="tp">string</span>&gt;();',
+        '  <span class="kw">const</span> queue: <span class="tp">State</span>[] = [<span class="fn">initialState</span>(level)];',
+        '',
+        '  <span class="kw">for</span> (<span class="kw">let</span> head = <span class="nm">0</span>; head &lt; queue.length; head++) {',
+        '    <span class="kw">const</span> s = queue[head];',
+        '    <span class="kw">if</span> (<span class="fn">allOnGoals</span>(s)) <span class="kw">return</span> s.moves;',
+        '',
+        '    <span class="kw">for</span> (<span class="kw">const</span> [dx, dy] <span class="kw">of</span> DIRS) {',
+        '      <span class="kw">const</span> next = <span class="fn">tryMove</span>(level, s, dx, dy);',
+        '      <span class="kw">if</span> (!next) <span class="kw">continue</span>;',
+        '      <span class="kw">if</span> (<span class="fn">inCorner</span>(level, next.boxes)) <span class="kw">continue</span>;<span class="cur"></span>',
+        '',
+        '      <span class="kw">const</span> key = <span class="fn">stateKey</span>(next);',
+        '      <span class="kw">if</span> (seen.<span class="fn">has</span>(key)) <span class="kw">continue</span>;',
+        '      seen.<span class="fn">add</span>(key);',
+        '      queue.<span class="fn">push</span>(next);',
+        '    }',
+        '  }',
+        '  <span class="kw">return null</span>; <span class="cm">// 无解</span>',
+        '}',
+        ''
+      ].join('\n');
+      document.getElementById('fakeCode').innerHTML = fakeLines;
+      var gutter = '';
+      for (var gl = 1; gl <= fakeLines.split('\n').length; gl++) gutter += gl + '\n';
+      document.getElementById('fakeGutter').textContent = gutter;
+
+      /* ================= 启动 ================= */
+      (function init() {
+        var saved = lsGet(KEY_DATA, null);
+        if (saved && typeof saved === 'object') {
+          if (typeof saved.cur === 'number') data.cur = saved.cur;
+          if (saved.best && typeof saved.best === 'object') data.best = saved.best;
+          soundOn = !!saved.sound;
+        }
+        refreshSoundBtn();
+        layoutCanvas();
+        loadLevel(data.cur || 0);
+      })();
+    })();
+  </script>
+</body>
+
+</html>
