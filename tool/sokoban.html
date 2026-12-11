@@ -521,7 +521,7 @@
           <button type="button" class="down" data-dir="down" aria-label="下">↓</button>
         </div>
 
-        <p class="hint">方向键 / WASD 移动 · 也可点方向按钮或点击角色相邻的格子 · 箱子只能推，别卡死角</p>
+        <p class="hint">方向键 / WASD 移动 · 点棋盘上任意空格，小人会自动寻路走过去 · 点相邻的箱子可推动 · 箱子只能推，别卡死角</p>
       </div>
     </div>
 
@@ -532,7 +532,7 @@
           <li><b>规则</b>：把所有<b>木箱推到圆形目标点</b>即过关。只能推、不能拉，一次只能推一个箱子；箱子后面是墙或另一个箱子就推不动</li>
           <li><b>关卡</b>：内置 100 关经典关卡（3~46 箱，分入门 / 进阶 / 高手 / 大师 / 地狱五档），由 16×16 数字矩阵转换并逐一静态校验；33 关标注求解器实测的精确最短步数，共 42 关由程序导出解法并逐关回放验证可通关。通关关卡会标 ★ 并记录你的最佳步数，进度自动保存在本地</li>
           <li><b>辅助</b>：无限撤销、重置本关、箱子卡进非目标角落时自动警告（仍可继续或撤销）；关卡下拉按 10 关分组，可看每关箱数与最短步数作为挑战目标</li>
-          <li><b>操作</b>：<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>U</kbd> / <kbd>Z</kbd> 撤销 · <kbd>R</kbd> 重置 · <kbd>[</kbd> <kbd>]</kbd> 切关</li>
+          <li><b>操作</b>：<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · 也可直接点棋盘上任意空格，小人自动沿最短路径走过去（会绕开箱子和墙，点一次算一步撤销）· 点相邻的格子可推动箱子 · <kbd>U</kbd> / <kbd>Z</kbd> 撤销 · <kbd>R</kbd> 重置 · <kbd>[</kbd> <kbd>]</kbd> 切关</li>
           <li><b>摸鱼小窗</b>：按 <kbd>M</kbd> 或点「摸鱼小窗」，页面变成可拖动的小窗口，棋盘灰阶隐身，拖到角落继续推</li>
           <li><b>老板键</b>：按 <kbd>`</kbd>（Esc 键下方）一键切换到「假装写代码」界面，再按 <kbd>`</kbd> 或 <kbd>Esc</kbd> 回来</li>
         </ul>
@@ -1814,9 +1814,12 @@
       var walls, goals, floor, boxes, player;
       var moves = 0, pushes = 0, facing = 'down';
       var over = false, stuck = false;
-      var history = [];            // [{player, pushed, moves, pushes, facing}]
+      var history = [];            // [{player, pushed, moves, pushes, facing, grp}]
       var winPulse = 0, winAnimId = null;
       var soundOn = false, audioCtx = null;
+      var walkTimer = null;        // 点击寻路的连续行走定时器
+      var walkGrp = 0;             // 一段自动行走的分组 id（撤销时整段回退）
+      var tipTimer = null;
 
       var canvas = document.getElementById('board');
       var ctx = canvas.getContext('2d');
@@ -2098,23 +2101,23 @@
         return done === boxes.size;
       }
 
-      function move(dx, dy) {
-        if (over || !L) return;
+      function move(dx, dy, grp) {
+        if (over || !L) return false;
         var pxx = player % W, pyy = (player / W) | 0;
         var nx = pxx + dx, ny = pyy + dy;
-        if (isWallXY(nx, ny)) return;
+        if (isWallXY(nx, ny)) return false;
         var np = ny * W + nx;
         var pushed = null;
         if (boxes.has(np)) {
           var bx = nx + dx, by = ny + dy;
-          if (isWallXY(bx, by)) return;
+          if (isWallXY(bx, by)) return false;
           var bp = by * W + bx;
-          if (boxes.has(bp)) return;
+          if (boxes.has(bp)) return false;
           boxes.delete(np);
           boxes.add(bp);
           pushed = { from: np, to: bp };
         }
-        history.push({ player: player, pushed: pushed, moves: moves, pushes: pushes, facing: facing });
+        history.push({ player: player, pushed: pushed, moves: moves, pushes: pushes, facing: facing, grp: grp || null });
         if (history.length > 2000) history.shift();
         player = np;
         moves++;
@@ -2124,6 +2127,7 @@
         if (isSolved()) finish();
         updateUI();
         draw();
+        return true;
       }
 
       function finish() {
@@ -2149,16 +2153,28 @@
 
       function undo() {
         if (!history.length) return;
+        stopWalk();
         if (winAnimId) { cancelAnimationFrame(winAnimId); winAnimId = null; winPulse = 0; }
         hideModals();
-        var s = history.pop();
-        if (s.pushed) { boxes.delete(s.pushed.to); boxes.add(s.pushed.from); }
-        player = s.player; moves = s.moves; pushes = s.pushes; facing = s.facing;
+        // 点击寻路产生的一整段自动行走，撤销时一次退回起点
+        var grp = history[history.length - 1].grp;
+        var back = 1;
+        if (grp) {
+          while (back < history.length && history[history.length - 1 - back].grp === grp) back++;
+        }
+        var s = null, k;
+        for (k = 0; k < back; k++) {
+          s = history.pop();
+          if (s.pushed) { boxes.delete(s.pushed.to); boxes.add(s.pushed.from); }
+          player = s.player; moves = s.moves; pushes = s.pushes; facing = s.facing;
+        }
         over = false;
         updateUI(); draw();
       }
 
       function loadLevel(idx) {
+        stopWalk();
+        if (tipTimer) { clearTimeout(tipTimer); tipTimer = null; }
         if (winAnimId) { cancelAnimationFrame(winAnimId); winAnimId = null; }
         winPulse = 0;
         cur = Math.min(LEVELS.length - 1, Math.max(0, idx));
@@ -2228,7 +2244,7 @@
       function showModal(id) { document.getElementById(id).classList.add('show'); }
       function hideModals() { document.querySelectorAll('.modal').forEach(function (m) { m.classList.remove('show'); }); }
 
-      /* ================= 事件：棋盘点击（相邻格移动） ================= */
+      /* ================= 事件：棋盘点击（寻路连续移动） ================= */
       function cellFromEvent(e) {
         var rect = canvas.getBoundingClientRect();
         var xx = (e.clientX - rect.left) / rect.width * view.size;
@@ -2238,13 +2254,104 @@
         if (x < 0 || x >= W || y < 0 || y >= H) return null;
         return { x: x, y: y };
       }
+
+      function stopWalk() {
+        if (walkTimer) { clearTimeout(walkTimer); walkTimer = null; }
+      }
+
+      /* 从玩家到目标格的最短路径（箱子当障碍绕开，不推箱）；不可达返回 null */
+      function findPath(tx, ty) {
+        if (!L || over) return null;
+        var target = ty * W + tx;
+        if (target === player) return null;
+        if (isWallXY(tx, ty) || boxes.has(target)) return null;
+        var total = W * H;
+        var prev = new Int32Array(total), seen = new Uint8Array(total);
+        var queue = new Int32Array(total);
+        var i, d;
+        for (i = 0; i < total; i++) prev[i] = -1;
+        var head = 0, tail = 0;
+        queue[tail++] = player; seen[player] = 1;
+        var DX = [0, 0, -1, 1], DY = [-1, 1, 0, 0];
+        var found = false;
+        while (head < tail) {
+          var c = queue[head++];
+          if (c === target) { found = true; break; }
+          var cx = c % W, cy = (c / W) | 0;
+          for (d = 0; d < 4; d++) {
+            var nx = cx + DX[d], ny = cy + DY[d];
+            if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+            var ni = ny * W + nx;
+            if (seen[ni] || walls.has(ni) || boxes.has(ni)) continue;
+            seen[ni] = 1; prev[ni] = c; queue[tail++] = ni;
+          }
+        }
+        if (!found) return null;
+        var path = [], node = target;
+        while (node !== player) {
+          var p = prev[node];
+          if (p < 0) return null;
+          path.push([(node % W) - (p % W), ((node / W) | 0) - ((p / W) | 0)]);
+          node = p;
+        }
+        path.reverse();
+        return path;
+      }
+
+      /* 沿路径连续走过去：一步一拍，路径越长步子越快 */
+      function walkAlong(path) {
+        stopWalk();
+        if (!path || !path.length) return;
+        var g = ++walkGrp;
+        var gap = path.length <= 3 ? 120 : (path.length <= 8 ? 85 : (path.length <= 16 ? 62 : 48));
+        var i = 0;
+        function step() {
+          walkTimer = null;
+          if (i >= path.length || over) return;
+          var d = path[i++];
+          if (!move(d[0], d[1], g)) return;
+          if (i < path.length && !over) walkTimer = setTimeout(step, gap);
+        }
+        step();
+      }
+
+      function flashTip(msg) {
+        var status = document.getElementById('status');
+        var text = document.getElementById('statusText');
+        if (!status || !text || over) return;
+        status.className = 'status warn';
+        text.textContent = msg;
+        if (tipTimer) clearTimeout(tipTimer);
+        tipTimer = setTimeout(function () { tipTimer = null; updateUI(); }, 1100);
+      }
+
       canvas.addEventListener('click', function (e) {
         var c = cellFromEvent(e);
-        if (!c) return;
+        if (!c || over || !L) return;
+        stopWalk();
         var pxx = player % W, pyy = (player / W) | 0;
         var dx = c.x - pxx, dy = c.y - pyy;
-        if (Math.abs(dx) + Math.abs(dy) !== 1) return;
-        move(dx, dy);
+        var dist = Math.abs(dx) + Math.abs(dy);
+        if (dist === 0) return;
+        if (dist === 1) {                                // 相邻格：保留原行为（含推箱）
+          if (!move(dx, dy)) flashTip('走不过去：墙或箱子挡住了');
+          return;
+        }
+        var path = findPath(c.x, c.y);
+        if (path && path.length) walkAlong(path);
+        else flashTip('走不过去：墙或箱子挡住了');
+      });
+
+      // 鼠标悬停时给出可点击提示
+      canvas.addEventListener('mousemove', function (e) {
+        var c = cellFromEvent(e);
+        var ok = false;
+        if (c && !over && L) {
+          var pxx = player % W, pyy = (player / W) | 0;
+          var dist = Math.abs(c.x - pxx) + Math.abs(c.y - pyy);
+          ok = dist === 1 || (!isWallXY(c.x, c.y) && !boxes.has(c.y * W + c.x));
+        }
+        canvas.style.cursor = ok ? 'pointer' : 'default';
       });
 
       /* ================= 小窗 / 老板键 ================= */
@@ -2330,6 +2437,7 @@
       });
       document.querySelectorAll('.dpad button[data-dir]').forEach(function (btn) {
         btn.addEventListener('click', function () {
+          stopWalk();
           var d = DIRS[btn.dataset.dir];
           move(d[0], d[1]);
         });
@@ -2375,6 +2483,7 @@
         var k = e.key.toLowerCase();
         var dir = KEYMAP[k];
         if (dir) {
+          stopWalk();
           var d = DIRS[dir];
           move(d[0], d[1]);
           e.preventDefault();

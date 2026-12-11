@@ -1,0 +1,735 @@
+import * as THREE from 'three';
+
+const EPSILON = 1e-7;
+const STEP = Math.PI / 4;
+// 半格对角线：45° 斜放的图案会落在 a + n*S 这类坐标上（S = √2/2）。
+const S = Math.SQRT2 / 2;
+const palette = ['#bd5949', '#507ca4', '#548065', '#c89438', '#896591', '#c47383', '#388b91'];
+const names = ['红色大三角形', '蓝色大三角形', '绿色中三角形', '黄色小三角形', '紫色小三角形', '粉色正方形', '青色平行四边形'];
+const large = [[0, 0], [2, 2], [-2, 2]];
+const small = [[0, 0], [1, 1], [-1, 1]];
+export const pieceShapes = [large, large, [[0, 0], [2, 0], [0, 2]], small, small,
+  [[0, 0], [1, -1], [2, 0], [1, 1]], [[0, 0], [2, 0], [3, 1], [1, 1]]];
+
+// Coordinates use y-up. Each solution row is x, y, eighth-turns counterclockwise,
+// and (when needed) reflection in the piece's local x coordinate before rotation.
+const fullGuides = [0, 1, 2, 3, 4, 5, 6];
+const square = [[2,2,4],[2,2,2],[4,4,2,1],[1,3,0],[2,2,6],[1,3,0],[4,0,2]];
+const triangle = [[2,2,4],[6,2,4],[4,2,2,1],[3,3,4],[6,2,2],[3,3,0],[5,3,2,1]];
+const rectangle = [[2,0,0],[2,4,4],[4,4,2,1],[3,5,4],[6,4,2],[3,5,0],[5,5,2,1]];
+const trapezoid = [[2,2,4],[2,2,2],[2,4,2,1],[3,3,2],[4,2,4],[2,2,0],[6,0,0,1]];
+const bank = [
+  ['square', '正方形', 'low', [[0,0],[4,0],[4,4],[0,4]], square, fullGuides,
+    '两块大三角形各占正方形的一整条边。', '先拼左边和下边：两块大三角形的直角都指向方形中心。',
+    '红、蓝大三角形贴住下边和左边；绿中三角形填右上角。粉正方形是中间偏左上的菱形，黄色补粉色左上方，紫色在中心右边，青色拼出右侧竖边。'],
+  ['triangle', '大三角形', 'low', [[0,0],[8,0],[4,4]], triangle, fullGuides,
+    '把两块大三角形放在同一条长边上。', '让两块大三角形的斜边分别占底边的一半，直角朝上。',
+    '红、蓝沿底边并排；绿色中三角形的顶点落在底边中点。粉色菱形正好占顶尖，黄色填它的左下方；翻转青色拼中心竖缝，紫色补它的右边。'],
+  ['rectangle', '斜放的长方形', 'low', [[0,2],[4,6],[6,4],[2,0]], rectangle, fullGuides,
+    '它虽然斜着放，四个角仍然都是直角。', '红色大三角形的直角放在最低点；蓝色大三角形紧贴红色，朝下。',
+    '红、蓝大三角形填满左边一半，绿色贴在它们右边。粉色菱形贴上边，黄色在它下方，翻转后的青色接在粉色右边，紫色补最右角。'],
+  ['trapezoid', '直角梯形', 'low', [[0,0],[6,0],[2,4],[0,4]], trapezoid, fullGuides,
+    '先找唯一又直又长的竖边。', '蓝色大三角形的斜边拼出整条左边，红色大三角形贴底边。',
+    '红、蓝填左下半部，绿色填短顶边。粉色菱形居中，黄色补它的右上角，紫色补粉色的右下方，翻转青色填出右下尖角。'],
+  ['parallelogram', '斜斜的平行四边形', 'medium', [[0,0],[4,0],[8,4],[4,4]],
+    [[2,2,4],[6,2,0],...triangle.slice(2)], [0],
+    '两块大三角形分别靠在上下两条平行边上。', '红色大三角形在左下，蓝色在右上；它们的直角都指向内部。',
+    '红贴左下底边，蓝贴右上顶边；绿色补红色右边的空隙。粉色菱形贴住左上斜边，黄色紧贴粉色左下方；翻转青色拼出中心竖缝，紫色贴青色右边。'],
+  ['hexagon', '六角宝石', 'medium', [[2,0],[4,0],[6,2],[4,4],[2,4],[0,2]],
+    [[4,0,0],[4,4,4],[2,0,0],[1,1,6],[2,2,0],[0,2,0],[1,3,0]], [0],
+    '右半块宝石可以由两块相同的拼片组成。', '两块大三角形在右侧上下相对，共用一条横边。',
+    '红、蓝在右侧合成大菱形；绿色拼左下底边，黄色补最左下斜角，粉色菱形对准左尖，紫色紧靠其右上边，青色填左上顶边。'],
+  ['bevel', '切角徽章', 'medium', [[0,0],[2,0],[5,3],[5,5],[3,5],[0,2]],
+    [[2,0,0],[2,4,4],[0,0,0],[4,4,0],[3,3,6],[2,4,0],[5,5,2,1]], [0],
+    '这个六边形有一对特别短的竖边和一对特别长的斜边。', '把红色大三角形的直角放在底边右端，再把蓝色大三角形倒过来贴在它上方。',
+    '红、蓝在中左部拼成大菱形，绿色填左下短边；粉色菱形贴左上斜边，紫色贴粉色下方，黄色补顶边，翻转青色拼出右边短竖边。'],
+  ['bar', '双切角长条', 'medium', [[1,0],[5,0],[7,2],[6,3],[2,3],[0,1]],
+    [[2,3,4],[4,1,0],[5,0,0,1],[1,0,0],[6,1,2],[5,2,0],[1,0,0]], [0],
+    '左右尖端都太窄，先找中间可以放大三角形的位置。', '红色大三角形的直角贴左上角；蓝色大三角形倒过来，斜边沿着整条顶边。',
+    '红蓝的大三角形拼出顶部，绿色横贴底边。青色从底边左端向右斜，黄色补最左端；粉色菱形补最右端，紫色贴在粉色下方。'],
+  ['boat', '单帆船', 'high', [[0,2],[2,0],[4,0],[6,2],[4,2],[4,6]],
+    [[2,4,6],[4,0,0],[2,0,0],[1,1,6],[2,4,4],[0,2,0],[4,2,0,1]], [],
+    '帆和船身各用一块大三角形。', '红色大三角形的斜边竖起来形成右侧的帆边；蓝色大三角形的直角放在船底右端。',
+    '红色撑起帆，紫色补帆的左下方；蓝色向上拼船身，绿色托住船底，黄色补左下边。粉色菱形占左尖，翻转青色横放在帆的下沿。'],
+  ['fish', '深尾小鱼', 'high', [[0,2],[2,0],[6,0],[4,2],[6,4],[2,4]],
+    [[4,2,4],[4,2,0],[2,2,2,1],[1,3,4],[4,2,2],[1,3,0],[3,3,2,1]], [],
+    '鱼尾的缺口顶点是两块大三角形对齐的位置。', '两块大三角形的直角相接，红色斜边朝下，蓝色斜边朝上。',
+    '红、蓝夹住尾部缺口；绿色填鱼头下边，粉色菱形贴鱼头上边。黄色在粉色的左下方，紫色连接上下鱼身，翻转青色补下方的中段。'],
+  ['hourglass', '沙漏', 'high', [[0,0],[6,0],[4,2],[6,4],[0,4],[2,2]],
+    [[2,2,4],[2,2,0],[4,0,0],[3,1,6],[4,2,0],[2,2,0],[3,3,0]], [],
+    '先拼出沙漏左侧的两个斜面。', '两块大三角形的直角在左侧缺口相碰；给中间留出一块菱形。',
+    '红、蓝在左侧上下相对；粉色菱形从左侧缺口通向右侧缺口。绿色补右下边，青色补右上边，黄色和紫色分别补下方、上方剩余的小空隙。'],
+  ['sign', '缺角路标', 'high', [[0,0],[4,0],[4,4],[2,6],[0,4],[2,2]],
+    [square[0],[2,6,4],...square.slice(2)], [],
+    '最上面像一个屋顶，下面左边有一个缺口。', '把蓝色大三角形单独用作尖顶；红色大三角形沿着整条底边。',
+    '蓝色尖顶压住整条横接缝；绿中三角形补尖顶下方右边，粉色菱形对着左侧缺口。黄色接粉色的左上边，紫色在中部，青色补右下方。'],
+  // 挑战图案：凹角更多、轮廓更曲折，且均无引导线。拼法由格点精确覆盖求解并逐题校验。
+  ['runner', '奔跑的小人', 'high', [[2,2],[0,4],[2,4],[4,6],[4,5],[6,5],[4,3],[4,2],[3,3],[3,1],[4,0],[5,0],[4,-1],[2,-1],[3,0],[0,0]],
+    [[2,2,4],[2,4,6],[4,5,4,1],[1,3,0],[2,2,6],[1,3,0],[2,-1,0]], [],
+    '这个图案的尖角特别多，先找能放下两块大三角形的大块空地。', '红色大三角形在左下方，蓝色大三角形撑起中上部；它们的斜边各自贴住一条长边。',
+    '红大三角铺左下，蓝大三角撑起中上；绿中三角补右上，黄小三角贴左上。粉正方形和紫小三角填中央，青平行四边形横放在最下方的脚尖。'],
+  ['fox', '翘尾小狐', 'high', [[0,0],[3,0],[2,-1],[4,-1],[5,0],[4,0],[3,1],[3,3],[4,2],[4,4],[3,4],[2,5],[1,4],[2,4],[1,3],[0,4]],
+    [[2,2,4],[2,2,2],[4,4,2,1],[2,5,4,1],[2,2,6],[1,3,0],[5,0,4]], [],
+    '先看清尾巴和耳朵：这些细长的尖角只能用小拼片补出来。', '蓝色大三角形贴在左中，红色大三角形压住中下部。',
+    '蓝大三角在左中，红大三角在中下；绿中三角与黄小三角并排在上方的尖角处。粉正方形和紫小三角填中心，青平行四边形铺出下方的长条。'],
+  ['bird', '展翅飞鸟', 'high', [[2,2],[1,3],[-1,1],[-1,5],[0,4],[4,4],[4,2],[3,3],[3,1],[4,0],[5,0],[4,-1],[2,-1],[3,0],[0,0]],
+    [[2,2,4],[1,3,2],[4,4,2,1],[1,3,0],[2,2,6],[1,3,0],[2,-1,0]], [],
+    '左右两端各有尖角，先把两块大三角形分别放进翅膀和身体。', '蓝色大三角形在左上，红色大三角形在中下；绿中三角形撑起右上。',
+    '蓝大三角占左上，红大三角占中下，绿中三角补右上；黄小三角接在上方中间，粉正方形与紫小三角填中心，青平行四边形铺右下。'],
+  ['windmill', '双翼风车', 'high', [[0,0],[4,0],[3,1],[3,3],[4,2],[4,3],[5,2],[5,4],[4,5],[4,4],[2,4],[1,5],[1,3],[0,4]],
+    [[2,2,4],[2,2,2],[4,4,2,1],[2,4,2],[2,2,6],[1,3,0],[5,2,2]], [],
+    '四角各有缺口，先处理能整块放进去的大三角形。', '蓝色大三角形在左中，红色大三角形在中下。',
+    '蓝大三角在左中，红大三角在中下，绿中三角占中心；黄小三角补左上，紫小三角与粉正方形填中间，青平行四边形贴右中。'],
+  ['snowflake', '六角雪花', 'high', [[0,0],[3,0],[2,-1],[4,-1],[5,0],[4,0],[3,1],[3,3],[4,2],[4,4],[2,4],[1,3],[0,4],[0,5],[-1,4],[0,3]],
+    [[2,2,4],[2,2,2],[4,4,2,1],[-1,4,6],[2,2,6],[1,3,0],[5,0,4]], [],
+    '轮廓有六个尖角，先数一数哪些尖角正好能放进一块小三角形。', '蓝色大三角形在左中，红色大三角形压住中下。',
+    '蓝大三角在左中，红大三角在中下，绿中三角补右上；黄小三角贴左上，粉正方形和紫小三角填中心，青平行四边形落在右下。'],
+  ['castle', '尖顶城堡', 'high', [[-1,6],[-3,4],[0,4],[0,0],[2,2],[3,1],[3,3],[4,2],[4,1],[5,0],[5,2],[4,3],[4,4],[1,4]],
+    [[-1,6,4],[2,2,2],[4,4,2,1],[1,3,0],[2,2,6],[1,3,0],[5,0,2]], [],
+    '左上角有一块独立的高塔，先找出能单独填满它的大三角形。', '红色大三角形正好占住左上的高塔；蓝色大三角形放在中部。',
+    '红大三角独占左上高塔，蓝大三角居中，绿中三角补右中；粉正方形与黄、紫小三角填中部空隙，青平行四边形铺右下。'],
+  // 天鹅造型参考 Mellow Tools 的「七巧板天鹅」答案：斜放 45° 的经典剪影，
+  // 轮廓与七块位置由该答案等比换算到本站坐标系，S = √2/2。
+  ['swan', '天鹅', 'high', [[3+S,-2-S],[3,-2],[3,0],[1,0],[0,-1],[2,-1],[2,-5],
+    [4-2*S,-3-2*S],[4+2*S,-3-2*S],[5+S,-4-S],[5.5+S,-3.5-S],[7.5+S,-3.5-S],
+    [8.5+S,-2.5-S],[7.5+S,-1.5-S],[7+S,-2-S]],
+    [[4,-3,2],[5+S,-4-S,0],[4,-3,5],[2,-1,6],[6.5+S,-2.5-S,4],[6.5+S,-2.5-S,0],[3,0,4]], [],
+    '左上方有一条细长的脖颈，先别管它，把两块大三角形放进宽宽的身体。', '红色大三角形在左侧、直角朝右；蓝色大三角形在下部、直角朝下，绿色中三角形的直角朝上贴住它们。',
+    '红大三角放左侧（直角朝右），蓝大三角在下（直角朝下），绿中三角直角朝上补在中间；青平行四边形不翻面，和黄小三角一起拼出左上细长的脖颈（黄小三角直角朝左）；粉正方形像菱形立在右侧，紫小三角直角朝上补在右下。'],
+  // 经典七巧板图案：由参考配置表（16 关，y-down 格点）等比 √2 换算并吸附到精确格点，
+  // 轮廓由七块并集反推，逐题通过判题引擎校验；square / swan 与本站已有题重复，arrow 与 house 同轮廓，故未收录。
+  ['ref-house', '房子', 'low', [[1.414213562,-2.828427125],[1.414213562,-5.656854249],[4.242640687,-5.656854249],[4.242640687,-2.828427125],[5.656854249,-2.828427125],[2.828427125,0],[0,-2.828427125]],
+    [[1.414213562,-2.828427125,5],[4.242640687,-5.656854249,1],[2.828427125,0,3,1],[1.414213562,-2.828427125,1],[2.828427125,-2.828427125,7],[1.414213562,-2.828427125,1],[5.656854249,-2.828427125,3]], fullGuides,
+    '尖屋顶下面，留一扇小小的门。轮廓有 7 个转角，先找能整块放下大三角形的空地。', '红色大三角形在下，蓝色大三角形在下，绿色中三角形在上；先把这三块大的放稳。',
+    '红大三角在下，蓝大三角在下，绿中三角在上；黄小三角在左，紫小三角在正中，粉正方形在上，青平行四边形在右（不用翻面）。'],
+  ['ref-candle', '蜡烛', 'low', [[1.828427125,-5.414213562],[0,-7.242640687],[4,-7.242640687],[5,-6.242640687],[3.828427125,-6.242640687],[3.828427125,-1.414213562],[3.242640687,-1.414213562],[3.242640687,0],[1.828427125,0]],
+    [[3.828427125,-3.414213562,2],[3.828427125,-6.242640687,1],[3.828427125,-1.414213562,2,1],[4,-7.242640687,0],[1,-6.242640687,4],[1.828427125,-1.414213562,1],[4,-7.242640687,0,1]], fullGuides,
+    '火苗还亮着，把烛身铺满。轮廓有 9 个转角，先找能整块放下大三角形的空地。', '红色大三角形在正中，蓝色大三角形在下，绿色中三角形在右上；先把这三块大的放稳。',
+    '红大三角在正中，蓝大三角在下，绿中三角在右上；黄小三角在右下，紫小三角在左下，粉正方形在上，青平行四边形在下（需要翻面）。'],
+  ['ref-fish', '小鱼', 'low', [[2,0],[0,-2],[0,-4],[1,-5],[3,-3],[5,-3],[6,-4],[6,0],[4,-2]],
+    [[2,0,4],[2,-4,0],[6,-2,0,1],[5,-3,6],[1,-3,2],[0,-4,0],[3,-3,0]], fullGuides,
+    '尾巴一摆，从影子里游出来。轮廓有 9 个转角，先找能整块放下大三角形的空地。', '红色大三角形在左上，蓝色大三角形在左，绿色中三角形在右上；先把这三块大的放稳。',
+    '红大三角在左上，蓝大三角在左，绿中三角在右上；黄小三角在右，紫小三角在左，粉正方形在左下，青平行四边形在右（不用翻面）。'],
+  ['ref-cat', '小猫', 'low', [[1.414213562,-4.414213562],[0,-5.828427125],[5.656854249,-5.828427125],[5.656854249,-3.828427125],[4.656854249,-2.828427125],[4.656854249,-4.828427125],[2.828427125,-3],[3.828427125,-2],[3.828427125,0],[2.828427125,-1],[1.828427125,0],[1.828427125,-2],[1.414213562,-1.585786438]],
+    [[2.828427125,-5.828427125,1],[2.828427125,-5.828427125,7],[2.828427125,-3,1,1],[2.828427125,-1,2],[2.828427125,-1,6],[1.828427125,-2,0],[5.656854249,-5.828427125,2]], fullGuides,
+    '耳朵尖尖，尾巴翘在身后。轮廓有 13 个转角，先找能整块放下大三角形的空地。', '红色大三角形在左下，蓝色大三角形在右下，绿色中三角形在左；先把这三块大的放稳。',
+    '红大三角在左下，蓝大三角在右下，绿中三角在左；黄小三角在上，紫小三角在上，粉正方形在上，青平行四边形在右下（不用翻面）。'],
+  ['ref-sailboat', '帆船', 'low', [[4.828427125,-3.414213562],[4.242640687,-2.828427125],[4.242640687,0],[2.828427125,-1.414213562],[2.828427125,-2.585786438],[0,-5.414213562],[1.414213562,-6.828427125],[4.242640687,-6.828427125],[5.656854249,-5.414213562],[2.828427125,-5.414213562]],
+    [[4.828427125,-3.414213562,2],[2.828427125,-5.414213562,1],[2.828427125,-1.414213562,5,1],[1.414213562,-5.414213562,3],[2.828427125,-5.414213562,5],[1.414213562,-6.828427125,1],[5.656854249,-5.414213562,1,1]], fullGuides,
+    '一张帆，一叶扁舟。轮廓有 10 个转角，先找能整块放下大三角形的空地。', '红色大三角形在正中，蓝色大三角形在左下，绿色中三角形在右上；先把这三块大的放稳。',
+    '红大三角在正中，蓝大三角在左下，绿中三角在右上；黄小三角在左下，紫小三角在下，粉正方形在左下，青平行四边形在右下（需要翻面）。'],
+  ['ref-heart', '红心', 'low', [[2.828427125,-4.828427125],[5.656854249,-2],[5.656854249,-0.585786438],[2.828427125,-0.585786438],[2.414213562,-1],[1.414213562,0],[0.414213562,-1],[0,-0.585786438],[0,-2]],
+    [[2.828427125,-2,5],[2.828427125,-2,3],[4.242640687,-0.585786438,3,1],[0,-2,7],[5.656854249,-0.585786438,3],[0.414213562,-1,0],[4.242640687,-0.585786438,1,1]], fullGuides,
+    '七块板，拼成一颗心。轮廓有 9 个转角，先找能整块放下大三角形的空地。', '红色大三角形在右，蓝色大三角形在左，绿色中三角形在右上；先把这三块大的放稳。',
+    '红大三角在右，蓝大三角在左，绿中三角在右上；黄小三角在左上，紫小三角在右上，粉正方形在左上，青平行四边形在上（需要翻面）。'],
+  ['ref-whale', '鲸鱼', 'low', [[5.828427125,-2.828427125],[7.242640687,-1.414213562],[7.242640687,0],[5.828427125,-1.414213562],[4.414213562,0],[0.171572875,0],[1,-0.828427125],[0,-1.828427125],[1,-2.828427125]],
+    [[3,-2.828427125,7],[3,0,3],[5.828427125,-2.828427125,1],[2,-1.828427125,4],[7.242640687,-1.414213562,1],[0,-1.828427125,0],[5.828427125,-1.414213562,3]], fullGuides,
+    '大尾巴拍在水面上。轮廓有 9 个转角，先找能整块放下大三角形的空地。', '红色大三角形在下，蓝色大三角形在左上，绿色中三角形在右下；先把这三块大的放稳。',
+    '红大三角在下，蓝大三角在左上，绿中三角在右下；黄小三角在左下，紫小三角在右上，粉正方形在左下，青平行四边形在上（不用翻面）。'],
+  ['ref-bird', '飞鸟', 'medium', [[4.828427125,-3.828427125],[8.242640687,-0.414213562],[6.828427125,-0.414213562],[5.414213562,-1.828427125],[4.242640687,-1.828427125],[4.242640687,-0.414213562],[2.828427125,-1.828427125],[2.828427125,-1.414213562],[1.414213562,-1.414213562],[0,0],[0,-1.414213562],[2.828427125,-4.242640687],[2.828427125,-5.242640687],[4.242640687,-5.242640687],[4.242640687,-3.828427125]],
+    [[4.828427125,-3.828427125,0],[2.828427125,-1.414213562,3],[2.828427125,-3.828427125,0],[0,-1.414213562,7],[4.242640687,-1.828427125,1],[2.828427125,-5.242640687,1],[8.242640687,-0.414213562,1,1]], [0],
+    '翅膀张开，像要离枝。轮廓有 15 个转角，先找能整块放下大三角形的空地。', '红色大三角形在正中，蓝色大三角形在左，绿色中三角形在正中；先把这三块大的放稳。',
+    '红大三角在正中，蓝大三角在左，绿中三角在正中；黄小三角在左上，紫小三角在上，粉正方形在下，青平行四边形在右上（需要翻面）。'],
+  ['ref-rabbit', '兔子', 'medium', [[3,-4],[4,-3],[4,-1],[3,-2],[3,0],[2,-1],[2,-5],[0,-7],[6,-7],[5.535533906,-6.535533906],[5.535533906,-5.121320344],[4.121320344,-5.121320344]],
+    [[4,-5,2],[4,-5,4],[2,-7,0,1],[3,-2,6],[5.535533906,-5.121320344,3],[2,-3,0],[3,0,2,1]], [0],
+    '长耳朵竖着，短尾巴藏着。轮廓有 12 个转角，先找能整块放下大三角形的空地。', '红色大三角形在下，蓝色大三角形在右下，绿色中三角形在左下；先把这三块大的放稳。',
+    '红大三角在下，蓝大三角在右下，绿中三角在左下；黄小三角在上，紫小三角在右下，粉正方形在正中，青平行四边形在上（需要翻面）。'],
+  ['ref-turtle', '乌龟', 'medium', [[1.414213562,-4.242640687],[4,-4.242640687],[5.414213562,-5.656854249],[5.414213562,-4.242640687],[4.828427125,-3.656854249],[4.828427125,-0.828427125],[4.242640687,-1.414213562],[3.535533906,-1.414213562],[3.535533906,0],[2.121320344,0],[2.121320344,-1.414213562],[0,-1.414213562],[1.414213562,-2.828427125],[0,-4.242640687],[0,-5.656854249]],
+    [[3.414213562,-2.242640687,4],[1.414213562,-1.414213562,5],[3.414213562,-2.242640687,5,1],[1.414213562,-1.414213562,3],[5.414213562,-4.242640687,3],[2.121320344,-1.414213562,1],[0,-5.656854249,1]], [0],
+    '方方的壳，慢慢地爬。轮廓有 15 个转角，先找能整块放下大三角形的空地。', '红色大三角形在右下，蓝色大三角形在正中，绿色中三角形在右；先把这三块大的放稳。',
+    '红大三角在右下，蓝大三角在正中，绿中三角在右；黄小三角在左上，紫小三角在右下，粉正方形在上，青平行四边形在左下（不用翻面）。'],
+  ['ref-rocket', '火箭', 'medium', [[4,-3.585786438],[4,-1],[3,0],[2,-1],[2,-3],[0,-5],[0,-7],[2,-5],[3,-6],[4,-5],[5.414213562,-6.414213562],[5.414213562,-5]],
+    [[2,-3,6],[2,-3,4],[0,-5,4,1],[3,-2,2],[3,-6,0],[2,-1,0],[4,-3.585786438,3,1]], [0],
+    '头是尖的，火在脚下。轮廓有 12 个转角，先找能整块放下大三角形的空地。', '红色大三角形在正中，蓝色大三角形在左，绿色中三角形在左下；先把这三块大的放稳。',
+    '红大三角在正中，蓝大三角在左，绿中三角在左下；黄小三角在上，紫小三角在下，粉正方形在上，青平行四边形在右下（需要翻面）。'],
+  ['ref-tree', '松树', 'medium', [[3,0],[1,-2],[1.414213562,-2.414213562],[0.414213562,-3.414213562],[1,-3.414213562],[0,-4.414213562],[2,-4.414213562],[2.414213562,-4.828427125],[2.414213562,-6.242640687],[3.828427125,-6.242640687],[3.828427125,-4.414213562],[5.828427125,-4.414213562],[3.828427125,-2.414213562],[3.828427125,-2],[5,-2]],
+    [[3,0,4],[3.828427125,-2,3],[3.828427125,-4.414213562,0],[1,-3.414213562,4],[1.414213562,-2.414213562,4],[2.414213562,-6.242640687,1],[3.828427125,-4.828427125,3]], [0],
+    '一层层枝叶，叠成一棵树。轮廓有 15 个转角，先找能整块放下大三角形的空地。', '红色大三角形在上，蓝色大三角形在正中，绿色中三角形在右；先把这三块大的放稳。',
+    '红大三角在上，蓝大三角在正中，绿中三角在右；黄小三角在左下，紫小三角在左，粉正方形在下，青平行四边形在下（不用翻面）。'],
+  ['ref-runner', '跑步的人', 'high', [[3.414213562,-1.828427125],[1.414213562,-3.828427125],[1.414213562,-5.242640687],[0,-6.656854249],[1.414213562,-6.656854249],[3.242640687,-4.828427125],[5.656854249,-7.242640687],[5.656854249,-5.828427125],[4.242640687,-4.414213562],[4.242640687,-3.828427125],[5.414213562,-3.828427125],[5.414213562,-1],[4.414213562,0],[3.414213562,-1],[4.414213562,-2],[4,-2.414213562]],
+    [[3.414213562,-1.828427125,4],[1.414213562,-3.828427125,5],[4,-2.414213562,5,1],[3.242640687,-4.828427125,6],[1.414213562,-6.656854249,1],[3.414213562,-1,0],[4.242640687,-4.414213562,3,1]], [],
+    '迈开步子，拼命向前。轮廓有 16 个转角，先找能整块放下大三角形的空地。', '红色大三角形在正中，蓝色大三角形在下，绿色中三角形在右上；先把这三块大的放稳。',
+    '红大三角在正中，蓝大三角在下，绿中三角在右上；黄小三角在右下，紫小三角在左下，粉正方形在右上，青平行四边形在右下（需要翻面）。'],
+];
+
+export const questions = bank.map(([key, title, difficulty, outline, placement, guides, first, second, answer]) => ({
+  id: 'tg-' + key, title, difficulty,
+  prompt: '用全部七块拼片填满「' + title + '」的轮廓。拼片不能重叠，也不能超出边界。',
+  hints: [first, second], answer, outline, guides,
+  solution: placement.map(([x, y, turn, flip]) => ({ x, y, turn, flipped: !!flip })),
+}));
+
+export function piecePolygon(index, { x, y, turn, flipped }) {
+  const cos = Math.cos(turn * STEP), sin = Math.sin(turn * STEP);
+  return pieceShapes[index].map(([u, v]) => {
+    if (flipped) u = -u;
+    return [x + u * cos - v * sin, y + u * sin + v * cos];
+  });
+}
+
+const cross = ([ax, ay], [bx, by], [x, y]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+const signedArea = polygon => polygon.reduce((sum, [x, y], i) => {
+  const [u, v] = polygon[(i + 1) % polygon.length];
+  return sum + x * v - y * u;
+}, 0) / 2;
+const area = polygon => Math.abs(signedArea(polygon));
+const ccw = polygon => signedArea(polygon) < 0 ? polygon.slice().reverse() : polygon;
+
+// Clip a convex piece by one convex polygon. The outline may be concave, so
+// triangulate it first and sum the intersection areas of its disjoint triangles.
+function intersectArea(subject, clip) {
+  const edges = ccw(clip);
+  let polygon = subject;
+  for (let i = 0; i < edges.length && polygon.length; i++) {
+    const a = edges[i], b = edges[(i + 1) % edges.length];
+    const prev = polygon;
+    polygon = [];
+    let p = prev.at(-1), dp = cross(a, b, p);
+    for (const q of prev) {
+      const dq = cross(a, b, q);
+      if ((dp >= 0) !== (dq >= 0)) {
+        const t = dp / (dp - dq);
+        polygon.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+      }
+      if (dq >= 0) polygon.push(q);
+      p = q;
+      dp = dq;
+    }
+  }
+  return area(polygon);
+}
+
+function triangulateOutline(outline) {
+  return THREE.ShapeUtils.triangulateShape(outline.map(p => new THREE.Vector2(...p)), [])
+    .map(indices => indices.map(i => outline[i]));
+}
+
+function fitsOutline(polygon, triangles) {
+  return area(polygon) - triangles.reduce((sum, tri) => sum + intersectArea(polygon, tri), 0) <= EPSILON;
+}
+
+export function validatePlacement(question, poses) {
+  if (poses.length !== pieceShapes.length || !pieceShapes.every((_, i) => {
+    const p = poses[i];
+    return p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isInteger(p.turn);
+  })) return { correct: false, message: '请摆放全部七块拼片后再检查。' };
+
+  const polygons = poses.map((pose, index) => piecePolygon(index, pose));
+  const outline = question.outline;
+  const triangles = triangulateOutline(outline);
+  for (const [i, polygon] of polygons.entries()) {
+    if (!fitsOutline(polygon, triangles)) {
+      return { correct: false, message: names[i] + '还没有完全放进轮廓内。' };
+    }
+    if (polygons.slice(0, i).some(other => intersectArea(polygon, other) > EPSILON)) {
+      return { correct: false, message: '拼片有重叠，把它们分开再试试。' };
+    }
+  }
+  // Seven fixed-area pieces inside the outline with disjoint interiors cover
+  // it iff their total area matches it. No reference placement is consulted.
+  const correct = Math.abs(area(outline) - polygons.reduce((sum, p) => sum + area(p), 0)) <= EPSILON;
+  return { correct, message: correct ? '拼对了！七块拼片恰好填满轮廓。' : '轮廓里还有空隙。' };
+}
+
+const boundsOf = polygon => polygon.reduce((b, [x, y]) => ({
+  left: Math.min(b.left, x), right: Math.max(b.right, x),
+  bottom: Math.min(b.bottom, y), top: Math.max(b.top, y),
+}), { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity });
+const poseAt = (turn, flipped = false) => ({ x: 0, y: 0, turn, flipped });
+const centroid = polygon => polygon.reduce(([x, y], [u, v]) => [x + u / polygon.length, y + v / polygon.length], [0, 0]);
+const verticesAndMids = poly => poly.flatMap(([x, y], i) => {
+  const [u, v] = poly[(i + 1) % poly.length];
+  return [[x, y], [(x + u) / 2, (y + v) / 2]];
+});
+
+function layout(outline) {
+  const target = boundsOf(outline);
+  const center = (target.left + target.right) / 2;
+  const spawn = [poseAt(1), poseAt(7), poseAt(0), poseAt(0), poseAt(4), poseAt(1), poseAt(3)];
+  let top = target.bottom - 0.8;
+  for (const indices of [[0, 1, 2], [3, 4, 5, 6]]) {
+    const boxes = indices.map(i => boundsOf(piecePolygon(i, spawn[i])));
+    const rowWidth = boxes.reduce((sum, box) => sum + box.right - box.left, (indices.length - 1) * 0.5);
+    let left = center - rowWidth / 2;
+    boxes.forEach((box, j) => {
+      Object.assign(spawn[indices[j]], { x: left - box.left, y: top - box.top });
+      left += box.right - box.left + 0.5;
+    });
+    top -= Math.max(...boxes.map(b => b.top - b.bottom)) + 0.38;
+  }
+  return { spawn, world: { left: center - 5.3, right: center + 5.3, top: target.top + 0.5, bottom: top - 0.14 } };
+}
+
+function element(tag, className, styles, text) {
+  const node = document.createElement(tag);
+  node.className = 'tg-' + className;
+  Object.assign(node.style, styles);
+  if (text) node.textContent = text;
+  return node;
+}
+
+// Generate the tile once; each material samples it at its own scale and offset.
+let woodGrain;
+function grainSurface() {
+  if (woodGrain) return woodGrain;
+  const size = 256;
+  const surface = document.createElement('canvas');
+  surface.width = surface.height = size;
+  const ctx = surface.getContext('2d');
+  const image = ctx.createImageData(size, size);
+  const tau = Math.PI * 2;
+  let seed = 151;
+  const noise = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) - 0.5;
+  const fiber = Array.from({ length: size }, noise);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size * tau, v = y / size * tau;
+      const bend = .15 * Math.sin(u) + .08 * Math.sin(2 * u + v);
+      const p = v + bend;
+      const grain = 228 + 7 * Math.sin(11 * p + Math.sin(3 * v)) + 4 * Math.sin(23 * p)
+        + 5 * Math.cos(4 * v - u) + 16 * fiber[Math.floor(y + bend * size / tau + size) % size] + 7 * noise();
+      const index = (y * size + x) * 4;
+      image.data[index] = grain + 9;
+      image.data[index + 1] = grain + 2;
+      image.data[index + 2] = grain - 10;
+      image.data[index + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  woodGrain = surface;
+  return woodGrain;
+}
+
+function woodTexture(repeat, offset = 0) {
+  const map = new THREE.CanvasTexture(grainSurface());
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(...repeat);
+  map.offset.set(offset * .37, offset * .61);
+  map.anisotropy = 4;
+  return map;
+}
+
+const pieceCenters = pieceShapes.map(centroid);
+const grooveDepth = .19;
+const blockDepth = .18;
+const blockBevel = .05;
+const blockRadiusZ = blockDepth / 2 + blockBevel;
+function visualPose(index, pose, lift, seated) {
+  const [x, y] = centroid(piecePolygon(index, pose));
+  return { x, y, angle: pose.turn * STEP, tilt: pose.flipped ? Math.PI : 0, lift, sink: seated ? grooveDepth : 0 };
+}
+
+function createView(stage, world, outline) {
+  const width = world.right - world.left, height = world.top - world.bottom;
+  // The top-down camera keeps pointer and puzzle coordinates exactly aligned.
+  let canvas = element('canvas', 'canvas');
+  let gl;
+  try { gl = canvas.getContext('webgl2', { antialias: true, alpha: false }); } catch { /* fallback */ }
+  if (!gl) canvas = element('canvas', 'canvas');
+  Object.assign(canvas.style, { width: '100%', height: '100%', display: 'block', touchAction: 'none', cursor: 'grab' });
+  canvas.setAttribute('aria-label', '七巧板拼图区');
+  stage.append(canvas);
+  const dpr = () => Math.min(globalThis.devicePixelRatio || 1, 2);
+
+  if (!gl) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { canvas, draw() {}, resize() {}, destroy() {} };
+    function polygon(points, fill, stroke, strokeWidth) {
+      ctx.beginPath();
+      points.forEach(([x, y], i) => i ? ctx.lineTo(x - world.left, world.top - y) : ctx.moveTo(x - world.left, world.top - y));
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = strokeWidth;
+      ctx.stroke();
+    }
+    return {
+      canvas,
+      resize(w, h) { canvas.width = Math.round(w * dpr()); canvas.height = Math.round(h * dpr()); },
+      draw(visuals, order, selected) {
+        ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+        ctx.fillStyle = '#eac69b';
+        ctx.fillRect(0, 0, width, height);
+        polygon(outline, '#c8a078', '#916640', 0.075);
+        for (const i of order) {
+          const { x, y, angle, tilt, lift, sink } = visuals[i];
+          const [cx, cy] = pieceCenters[i];
+          const cos = Math.cos(angle), sin = Math.sin(angle);
+          const points = pieceShapes[i].map(([u, v]) => {
+            u = (u - cx) * Math.cos(tilt); v -= cy;
+            return [x + u * cos - v * sin, y + u * sin + v * cos];
+          });
+          const contact = 1 - .79 * sink / grooveDepth;
+          ctx.shadowColor = '#5a341580'; ctx.shadowBlur = canvas.width * (.013 * contact + lift * .05);
+          ctx.shadowOffsetX = canvas.width * (.008 * contact + lift * .03);
+          ctx.shadowOffsetY = canvas.width * (.012 * contact + lift * .04);
+          polygon(points, palette[i], i === selected ? '#4b2814' : '#653d2466', i === selected ? 0.068 : 0.035);
+        }
+        ctx.shadowColor = 'transparent';
+      },
+      destroy() {},
+    };
+  }
+
+  const renderer = new THREE.WebGLRenderer({ canvas, context: gl });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(world.left, world.right, world.top, world.bottom, 0.1, 25);
+  camera.position.z = 10;
+  scene.add(new THREE.HemisphereLight('#fff5e6', '#9a765e', 1.55));
+  const light = new THREE.DirectionalLight('#fff2de', 2.35);
+  const centerX = (world.left + world.right) / 2, centerY = (world.top + world.bottom) / 2;
+  light.position.set(centerX - 3.5, centerY + 5, 10);
+  light.target.position.set(centerX, centerY, 0);
+  light.castShadow = true;
+  light.shadow.mapSize.set(1024, 1024);
+  const extent = Math.max(width, height) * .72;
+  Object.assign(light.shadow.camera, { left: -extent, right: extent, bottom: -extent, top: extent, near: 1, far: 24 });
+  light.shadow.camera.updateProjectionMatrix();
+  light.shadow.normalBias = .018;
+  light.shadow.bias = -.0003;
+  light.shadow.radius = 3;
+  scene.add(light, light.target);
+
+  const resources = [];
+  const own = resource => { resources.push(resource); return resource; };
+  const material = (color, map, roughness = .78) => own(new THREE.MeshStandardMaterial({ color, map, roughness }));
+  const wood = own(woodTexture([.18, .43]));
+  const loop = (points, Type = THREE.Shape) => new Type(points.map(p => new THREE.Vector2(...p))).closePath();
+  function surface(geometry, mat, z, parent = scene, casts = false) {
+    const mesh = new THREE.Mesh(own(geometry), mat);
+    mesh.position.z = z;
+    mesh.castShadow = casts;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+  function line(points, color, z, parent = scene) {
+    const geom = own(new THREE.BufferGeometry().setFromPoints(points.map(([x, y]) => new THREE.Vector3(x, y, z))));
+    const object = new THREE.LineLoop(geom, own(new THREE.LineBasicMaterial({ color })));
+    parent.add(object);
+    return object;
+  }
+  const { left, right, bottom, top } = world;
+  const frame = loop([[left - 1, bottom - 1], [right + 1, bottom - 1], [right + 1, top + 1], [left - 1, top + 1]]);
+  const base = frame.clone();
+  frame.holes.push(loop(outline, THREE.Path));
+  surface(new THREE.ShapeGeometry(base), material('#b28a65', wood, .9), -grooveDepth);
+  surface(new THREE.ExtrudeGeometry(frame, { depth: grooveDepth, bevelEnabled: false }), material('#e4bd91', wood), -grooveDepth, scene, true);
+  line(outline, '#9c7451', .002);
+
+  const pieces = pieceShapes.map((points, i) => {
+    const group = new THREE.Group();
+    const body = new THREE.Group();
+    const [cx, cy] = pieceCenters[i];
+    body.position.set(-cx, -cy, -blockDepth / 2);
+    group.add(body);
+    group.rotation.order = 'ZYX';
+    scene.add(group);
+    const grain = own(woodTexture([.28, .53], i));
+    const geometry = new THREE.ExtrudeGeometry(loop(points), {
+      depth: blockDepth, bevelEnabled: true, bevelThickness: blockBevel, bevelSize: .055, bevelOffset: -.055, bevelSegments: 4,
+    });
+    const mesh = surface(geometry, [material(palette[i], grain, .64), material('#805c3c', grain, .72)], 0, body, true);
+    // On a bevel, a small amount of tint lets the lighter bare-wood edge show through.
+    mesh.material[1].color.lerp(mesh.material[0].color, .52);
+    const mark = line(points, '#4d2d19', blockDepth + blockBevel + .008, body);
+    return { group, mark };
+  });
+  return {
+    canvas,
+    resize(w, h) { renderer.setPixelRatio(dpr()); renderer.setSize(w, h, false); },
+    draw(visuals, order, selected) {
+      order.forEach((id, z) => {
+        const { group, mark } = pieces[id];
+        const { x, y, angle, tilt, lift, sink } = visuals[id];
+        // Lift the lower edge above the tray while the block is on its side.
+        const clearance = Math.max(...pieceShapes[id].map(([u]) => Math.abs(u - pieceCenters[id][0]))) * Math.abs(Math.sin(tilt));
+        group.position.set(x, y, blockRadiusZ + .003 + z * .001 + lift - sink + clearance);
+        group.rotation.set(0, tilt, angle);
+        mark.position.z = Math.cos(tilt) < 0 ? -2 * (blockRadiusZ + .008) : 0;
+        mark.visible = id === selected;
+      });
+      renderer.render(scene, camera);
+    },
+    destroy() {
+      for (const resource of resources) resource.dispose();
+      light.shadow.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
+}
+
+const buttonStyles = {
+  minHeight: '44px', padding: '0 0.8rem', borderRadius: '9px',
+  color: '#4f3523', background: '#f7eddd', border: '1px solid #d1b796',
+  font: 'inherit', fontWeight: '600', cursor: 'pointer', touchAction: 'manipulation',
+};
+
+export function mount(container, question, { onCheck, onReveal } = {}) {
+  const { spawn, world } = layout(question.outline);
+  const { outline } = question;
+  const outlineTriangles = triangulateOutline(outline);
+  const seatCache = new WeakMap();
+  const guides = question.guides.map(index => piecePolygon(index, question.solution[index]));
+  const fixedFeatures = [outline, ...guides].flatMap(verticesAndMids);
+  const targetBottom = boundsOf(outline).bottom;
+  let poses = spawn.map(pose => ({ ...pose }));
+  let order = poses.map((_, i) => i);
+  let selected = null, drag = null, revealed = false, destroyed = false;
+
+  const root = element('div', 'game', { width: '100%', maxWidth: '43rem', marginInline: 'auto', boxSizing: 'border-box' });
+  const instruction = element('p', 'instructions', { fontSize: '0.9rem', margin: '0 0 0.55rem' },
+    '把拼片拖进木槽。轻点拼片可顺时针转 45°，也可用下方按钮旋转或翻面。');
+  const stage = element('div', 'stage', {
+    width: '100%', aspectRatio: (world.right - world.left) + ' / ' + (world.top - world.bottom),
+    border: '1px solid #9f754e', borderRadius: '14px', overflow: 'hidden', boxSizing: 'border-box', background: '#eac69b', boxShadow: '0 3px 0 #b98d62, 0 7px 15px #59371c24',
+  });
+  const toolbar = element('div', 'toolbar', { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', marginTop: '0.65rem' });
+  const picker = element('select', 'piece-picker', { ...buttonStyles, maxWidth: '100%' });
+  picker.setAttribute('aria-label', '选择一块拼片');
+  const placeholder = new Option('选择拼片', '');
+  picker.add(placeholder);
+  names.forEach((name, i) => picker.add(new Option(name, String(i))));
+  const counterclockwise = element('button', 'rotate-ccw', buttonStyles, '↶ 左转');
+  const clockwise = element('button', 'rotate-cw', buttonStyles, '↷ 右转');
+  const flip = element('button', 'flip', buttonStyles, '⇋ 翻转');
+  counterclockwise.setAttribute('aria-label', counterclockwise.title = '逆时针旋转 45°');
+  clockwise.setAttribute('aria-label', clockwise.title = '顺时针旋转 45°');
+  flip.setAttribute('aria-label', '翻转选中的拼片');
+  const buttons = [counterclockwise, clockwise, flip];
+  for (const button of buttons) button.type = 'button';
+  toolbar.append(picker, ...buttons);
+  const status = element('p', 'status', { minHeight: '1.25em', margin: '0.45rem 0 0', fontSize: '0.85rem' });
+  status.setAttribute('role', 'status');
+  root.append(instruction, stage, toolbar, status);
+  container.append(root);
+
+  const view = createView(stage, world, outline);
+  const { canvas } = view;
+  const listeners = new AbortController(), signal = listeners.signal;
+  const canAnimate = typeof globalThis.requestAnimationFrame === 'function'
+    && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const tweens = new Map();
+  let frame;
+  const draggedLift = index => canAnimate && drag?.index === index ? .24 : 0;
+  const mix = (a, b, t) => a + (b - a) * t;
+  const nearestAngle = (from, to) => to + Math.round((from - to) / (2 * Math.PI)) * 2 * Math.PI;
+  function sample(index, now) {
+    const pose = poses[index];
+    if (!seatCache.has(pose)) seatCache.set(pose, fitsOutline(piecePolygon(index, pose), outlineTriangles));
+    const end = visualPose(index, pose, draggedLift(index), drag?.index !== index && seatCache.get(pose));
+    const tween = tweens.get(index);
+    if (!tween) return end;
+    const { from, start, duration, arc, follow } = tween;
+    const t = Math.min(1, Math.max(0, (now - start) / duration));
+    if (t === 1) { tweens.delete(index); return end; }
+    const ease = t * t * (3 - 2 * t);
+    return {
+      x: follow ? end.x : mix(from.x, end.x, ease),
+      y: follow ? end.y : mix(from.y, end.y, ease),
+      angle: mix(from.angle, nearestAngle(from.angle, end.angle), ease),
+      tilt: mix(from.tilt, nearestAngle(from.tilt, end.tilt), ease),
+      lift: mix(from.lift, end.lift, ease) + arc * Math.sin(Math.PI * t),
+      sink: mix(from.sink, end.sink, ease),
+    };
+  }
+  function draw(now = performance.now()) {
+    view.draw(poses.map((_, index) => sample(index, now)), order, selected);
+    if (tweens.size && frame === undefined) frame = requestAnimationFrame(time => { frame = undefined; draw(time); });
+  }
+  function animate(index, from, duration, arc = 0, follow = false) {
+    if (canAnimate) tweens.set(index, { from, start: performance.now(), duration, arc, follow });
+  }
+  function resize() {
+    const { width, height } = canvas.getBoundingClientRect();
+    if (width && height) { view.resize(width, height); draw(); }
+  }
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
+  if (observer) observer.observe(stage);
+  else globalThis.addEventListener('resize', resize, { signal });
+
+  function select(index) {
+    selected = index;
+    const active = index !== null;
+    picker.value = active ? String(index) : '';
+    if (active) order = [...order.filter(item => item !== index), index];
+    for (const button of buttons) {
+      button.disabled = !active || revealed;
+      button.style.opacity = button.disabled ? '0.54' : '1';
+    }
+    status.textContent = revealed ? '已展示一种拼法。点击「重来」可以再练习。' : active
+      ? '已选：' + names[index] + '。也可聚焦拼图区，用方向键移动。' : '';
+    draw();
+  }
+
+  function bounded(index, pose) {
+    const box = boundsOf(piecePolygon(index, pose));
+    return {
+      ...pose,
+      x: pose.x + Math.max(0, world.left - box.left) - Math.max(0, box.right - world.right),
+      y: pose.y + Math.max(0, world.bottom - box.bottom) - Math.max(0, box.top - world.top),
+    };
+  }
+
+  function snap(index, pose) {
+    const polygon = piecePolygon(index, pose);
+    if (boundsOf(polygon).top < targetBottom - 0.3) return bounded(index, pose);
+    const nearby = poses.flatMap((other, id) => id === index ? [] : verticesAndMids(piecePolygon(id, other)));
+    const worldFeatures = [...fixedFeatures, ...nearby];
+    // Prefer the closest compatible (sub-grid) vertex or edge midpoint. The
+    // integer lattice is also available, but is not a validation constraint.
+    let distance = 0.34 ** 2;
+    let dx = 0, dy = 0;
+    function consider(x, y) {
+      const next = x * x + y * y;
+      if (next < distance) { distance = next; dx = x; dy = y; }
+    }
+    if (pose.turn % 2 === 0) consider(Math.round(pose.x) - pose.x, Math.round(pose.y) - pose.y);
+    for (const [x, y] of verticesAndMids(polygon)) {
+      for (const [u, v] of worldFeatures) consider(u - x, v - y);
+    }
+    return bounded(index, { ...pose, x: pose.x + dx, y: pose.y + dy });
+  }
+
+  function transform(turn, shouldFlip = false, from = null) {
+    if (selected === null || drag || revealed) return;
+    const before = poses[selected];
+    const after = { ...before, turn: (before.turn + turn + 8) % 8, flipped: shouldFlip ? !before.flipped : before.flipped };
+    const [x, y] = centroid(piecePolygon(selected, before));
+    const [u, v] = centroid(piecePolygon(selected, after));
+    from ??= sample(selected, performance.now());
+    poses[selected] = snap(selected, { ...after, x: after.x + x - u, y: after.y + y - v });
+    animate(selected, from, shouldFlip ? 340 : 230, .12);
+    draw();
+  }
+
+  function location(event) {
+    const box = canvas.getBoundingClientRect();
+    return [world.left + (event.clientX - box.left) / box.width * (world.right - world.left),
+      world.top - (event.clientY - box.top) / box.height * (world.top - world.bottom)];
+  }
+
+  canvas.tabIndex = 0;
+  canvas.addEventListener('pointerdown', event => {
+    if (drag || revealed || event.button !== 0) return;
+    const point = location(event);
+    const hit = order.slice().reverse().find(index => {
+      const poly = ccw(piecePolygon(index, poses[index]));
+      return poly.every((vertex, i) => cross(vertex, poly[(i + 1) % poly.length], point) >= -EPSILON);
+    });
+    if (hit === undefined) { select(null); return; }
+    event.preventDefault();
+    const from = sample(hit, performance.now());
+    drag = { pointer: event.pointerId, index: hit, point, screen: [event.clientX, event.clientY], pose: { ...poses[hit] }, moved: false };
+    animate(hit, from, 105, 0, true);
+    select(hit);
+    canvas.setPointerCapture(event.pointerId);
+    canvas.style.cursor = 'grabbing';
+  }, { signal });
+  function updateDrag(event) {
+    const [x, y] = location(event);
+    const [a, b] = drag.point;
+    if (!drag.moved && Math.hypot(event.clientX - drag.screen[0], event.clientY - drag.screen[1]) < 6) return false;
+    drag.moved = true;
+    poses[drag.index] = bounded(drag.index, { ...drag.pose, x: drag.pose.x + x - a, y: drag.pose.y + y - b });
+    return true;
+  }
+  canvas.addEventListener('pointermove', event => {
+    if (drag?.pointer === event.pointerId && updateDrag(event)) draw();
+  }, { signal });
+  function stopDrag(event) {
+    if (drag?.pointer !== event.pointerId) return;
+    const dropped = event.type === 'pointerup';
+    if (dropped) updateDrag(event);
+    const { index, pointer, pose, moved } = drag;
+    const from = sample(index, performance.now());
+    drag = null;
+    if (moved) poses[index] = dropped ? snap(index, poses[index]) : pose;
+    if (canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
+    canvas.style.cursor = 'grab';
+    if (dropped && !moved) transform(-1, false, from);
+    else { animate(index, from, 165); draw(); }
+  }
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, stopDrag, { signal });
+  picker.addEventListener('change', () => {
+    select(picker.value === '' ? null : Number(picker.value));
+  }, { signal });
+  counterclockwise.addEventListener('click', () => transform(1), { signal });
+  clockwise.addEventListener('click', () => transform(-1), { signal });
+  flip.addEventListener('click', () => transform(0, true), { signal });
+  canvas.addEventListener('keydown', event => {
+    if (selected === null || drag || revealed) return;
+    const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowDown: [0, -1], ArrowUp: [0, 1] }[event.key];
+    if (!arrow) return;
+    event.preventDefault();
+    const pose = poses[selected];
+    const step = event.shiftKey ? 0.05 : 0.5;
+    poses[selected] = bounded(selected, { ...pose, x: pose.x + arrow[0] * step, y: pose.y + arrow[1] * step });
+    draw();
+  }, { signal });
+  canvas.addEventListener('keyup', event => {
+    if (selected === null || drag || revealed || !event.key.startsWith('Arrow')) return;
+    // Shift allows fine adjustments without attracting the piece back to a snap point.
+    if (!event.shiftKey) { poses[selected] = snap(selected, poses[selected]); draw(); }
+  }, { signal });
+  select(null);
+  resize();
+
+  return {
+    hint() {
+      if (drag || revealed || destroyed) return null;
+      if (validatePlacement(question, poses).correct) return { done: true };
+      const current = poses.map((pose, index) => piecePolygon(index, pose));
+      const remaining = question.solution.flatMap((pose, index) => {
+        const goal = piecePolygon(index, pose);
+        if (area(goal) - intersectArea(current[index], goal) <= EPSILON) return [];
+        const overlap = current.reduce((sum, other, i) => i === index ? sum : sum + intersectArea(goal, other), 0);
+        return [{ index, pose, overlap }];
+      }).sort((a, b) => a.overlap - b.overlap);
+      const next = remaining[0];
+      if (!next) return { done: true };
+      const { index, pose, overlap } = next;
+      const from = sample(index, performance.now());
+      poses[index] = { ...pose };
+      animate(index, from, 480, .38);
+      select(index);
+      return { placed: true, done: validatePlacement(question, poses).correct, overlap: overlap > EPSILON };
+    },
+    check() {
+      const result = validatePlacement(question, poses);
+      onCheck?.(result);
+      return result;
+    },
+    reveal() {
+      if (revealed || destroyed) return;
+      revealed = true;
+      const pointer = drag?.pointer;
+      drag = null;
+      if (pointer !== undefined && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
+      canvas.style.cursor = 'default';
+      picker.disabled = true;
+      const now = performance.now();
+      const from = poses.map((_, index) => sample(index, now));
+      poses = question.solution.map(pose => ({ ...pose }));
+      poses.forEach((_, index) => animate(index, from[index], 470, .26));
+      select(null);
+      onReveal?.();
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      tweens.clear();
+      listeners.abort();
+      if (drag && canvas.hasPointerCapture(drag.pointer)) canvas.releasePointerCapture(drag.pointer);
+      drag = null;
+      observer?.disconnect();
+      view.destroy();
+      root.remove();
+    },
+  };
+}

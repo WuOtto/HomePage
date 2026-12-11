@@ -328,18 +328,14 @@
 
   <div class="container">
     <h1>图片压缩工具</h1>
-    <p class="subtitle">浏览器本地压缩，图片不上传服务器，支持批量处理 JPG / PNG / WebP</p>
+    <p class="subtitle">浏览器本地压缩，保留原格式与文件名，支持批量打包下载 JPG / PNG / WebP</p>
 
     <div class="card">
       <h2>压缩设置</h2>
       <div class="settings-grid">
         <div class="setting-item">
           <label>输出格式</label>
-          <select id="outputFormat">
-            <option value="image/jpeg">JPEG (有损压缩)</option>
-            <option value="image/png">PNG (无损压缩)</option>
-            <option value="image/webp">WebP (推荐)</option>
-          </select>
+          <div style="padding:10px 12px;border:1px solid var(--input-border);border-radius:4px;background-color:var(--input-bg);color:var(--text-secondary)">与原图一致（自动保留扩展名）</div>
         </div>
         <div class="setting-item">
           <label>压缩质量</label>
@@ -372,7 +368,7 @@
     <div class="card hidden" id="resultCard">
       <div class="action-bar">
         <button class="btn btn-primary" id="compressAllBtn" onclick="compressAll()">全部压缩</button>
-        <button class="btn btn-secondary" id="downloadAllBtn" onclick="downloadAll()" disabled>批量下载</button>
+        <button class="btn btn-secondary" id="downloadAllBtn" onclick="downloadAll()" disabled>打包下载 ZIP</button>
         <button class="btn btn-danger" onclick="clearAll()">清空全部</button>
       </div>
 
@@ -448,7 +444,10 @@
     }
 
     function handleFiles(fileArray) {
-      const arr = Array.from(fileArray).filter(function (f) { return f.type.startsWith('image/'); });
+      const all = Array.from(fileArray);
+      const skipped = all.filter(function (f) { return !getImageFormat(f); }).length;
+      if (skipped) showToast('已跳过 ' + skipped + ' 个不支持的文件（仅支持 JPG / PNG / WebP）');
+      const arr = all.filter(function (f) { return getImageFormat(f); });
       arr.forEach(function (file) {
         const reader = new FileReader();
         reader.onload = function (e) {
@@ -457,6 +456,7 @@
             files.push({
               id: Date.now() + '_' + Math.random().toString(36).slice(2, 8),
               file: file,
+              format: getImageFormat(file),
               name: file.name,
               originalSize: file.size,
               originalWidth: img.width,
@@ -529,6 +529,14 @@
       downloadAllBtn.disabled = compCount === 0;
     }
 
+    function getImageFormat(file) {
+      const ext = (file.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+      if (file.type === 'image/jpeg' || ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+      if (file.type === 'image/png' || ext === '.png') return 'image/png';
+      if (file.type === 'image/webp' || ext === '.webp') return 'image/webp';
+      return null;
+    }
+
     function compressOne(id) {
       return new Promise(function (resolve) {
         const item = files.find(function (f) { return f.id === id; });
@@ -536,7 +544,7 @@
         const prog = document.getElementById('prog-' + id);
         if (prog) prog.style.width = '20%';
         try {
-          const format = document.getElementById('outputFormat').value;
+          const format = item.format || getImageFormat(item.file);
           const quality = parseInt(qualitySlider.value, 10) / 100;
           const maxW = parseInt(document.getElementById('maxWidth').value, 10) || 0;
           const maxH = parseInt(document.getElementById('maxHeight').value, 10) || 0;
@@ -588,20 +596,127 @@
       if (!item || !item.compressedBlob) return;
       const a = document.createElement('a');
       a.href = item.compressedUrl;
-      const ext = item.compressedBlob.type.split('/')[1] || 'jpg';
-      const base = item.name.replace(/\.[^.]+$/, '');
-      a.download = base + '_compressed.' + ext;
+      a.download = item.name;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
     }
 
+    // 本地生成 ZIP（图片已压缩，ZIP 使用 store 模式避免重复压缩）
+    const crcTable = (function () {
+      const table = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        table[n] = c >>> 0;
+      }
+      return table;
+    })();
+
+    function crc32(data) {
+      let crc = 0xFFFFFFFF;
+      for (let i = 0; i < data.length; i++) crc = crcTable[(crc ^ data[i]) & 0xFF] ^ (crc >>> 8);
+      return (crc ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function dosDateTime(date) {
+      const year = Math.max(1980, date.getFullYear());
+      const time = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+      const day = ((year - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+      return { time: time, day: day };
+    }
+
+    async function createZip(entries, onProgress) {
+      const encoder = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+      const usedNames = new Set();
+      const stamp = dosDateTime(new Date());
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        let name = entry.name;
+        const dot = name.lastIndexOf('.');
+        const base = dot > 0 ? name.slice(0, dot) : name;
+        const ext = dot > 0 ? name.slice(dot) : '';
+        let duplicate = 1;
+        while (usedNames.has(name)) name = base + '(' + (++duplicate) + ')' + ext;
+        usedNames.add(name);
+        const nameBytes = encoder.encode(name);
+        const data = new Uint8Array(await entry.blob.arrayBuffer());
+        const crc = crc32(data);
+        const local = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(local.buffer);
+        lv.setUint32(0, 0x04034B50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint16(10, stamp.time, true);
+        lv.setUint16(12, stamp.day, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        local.set(nameBytes, 30);
+        localParts.push(local, data);
+        const central = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(central.buffer);
+        cv.setUint32(0, 0x02014B50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, stamp.time, true);
+        cv.setUint16(14, stamp.day, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        central.set(nameBytes, 46);
+        centralParts.push(central);
+        offset += local.length + data.length;
+        if (onProgress) onProgress(Math.round((i + 1) / entries.length * 100));
+      }
+      const centralSize = centralParts.reduce(function (sum, part) { return sum + part.length; }, 0);
+      const end = new Uint8Array(22);
+      const ev = new DataView(end.buffer);
+      ev.setUint32(0, 0x06054B50, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      return new Blob(localParts.concat(centralParts, [end]), { type: 'application/zip' });
+    }
+
     async function downloadAll() {
-      for (let i = 0; i < files.length; i++) {
-        if (files[i].compressedBlob) {
-          downloadOne(files[i].id);
-          await new Promise(function (r) { setTimeout(r, 300); });
-        }
+      if (downloadAllBtn.disabled) return;
+      downloadAllBtn.disabled = true;
+      const oldText = downloadAllBtn.textContent;
+      downloadAllBtn.textContent = '正在处理…';
+      try {
+        const pending = files.filter(function (item) { return !item.compressedBlob; });
+        for (const item of pending) await compressOne(item.id);
+        const ready = files.filter(function (item) { return item.compressedBlob; });
+        if (!ready.length) { showToast('没有可下载的图片'); return; }
+        const entries = ready.map(function (item) { return { name: item.name, blob: item.compressedBlob }; });
+        const zip = await createZip(entries, function (percent) {
+          downloadAllBtn.textContent = '正在打包 ' + percent + '%';
+        });
+        const url = URL.createObjectURL(zip);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'compressed-images.zip';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+        showToast('已打包 ' + entries.length + ' 张图片');
+      } catch (err) {
+        showToast('打包失败，请重试');
+      } finally {
+        downloadAllBtn.textContent = oldText;
+        downloadAllBtn.disabled = !files.some(function (item) { return item.compressedBlob; });
       }
     }
 
