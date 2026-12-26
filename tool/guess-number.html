@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>猜数字 - 经典大小推理小游戏</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #1a1a1a;
+            --text-secondary: #6b7280;
+            --card-bg: #ffffff;
+            --card-border: #e5e7eb;
+            --chip-bg: #f9fafb;
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --accent: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --shadow: rgba(0, 0, 0, 0.08);
+            --shadow-lg: rgba(0, 0, 0, 0.12);
+            --page-x: 20px;
+            --card-x: 18px;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #0f172a;
+                --text-color: #f1f5f9;
+                --text-secondary: #94a3b8;
+                --card-bg: #1e293b;
+                --card-border: #334155;
+                --chip-bg: #334155;
+                --primary: #818cf8;
+                --primary-hover: #6366f1;
+                --accent: #34d399;
+                --danger: #f87171;
+                --warning: #fbbf24;
+                --shadow: rgba(0, 0, 0, 0.3);
+                --shadow-lg: rgba(0, 0, 0, 0.5);
+            }
+        }
+        @media (max-width: 420px) {
+            :root { --page-x: 8px; --card-x: 12px; }
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            padding: 24px var(--page-x) 40px;
+            transition: background-color 0.3s ease, color 0.3s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ========== 主布局 ========== */
+        .page { max-width: 560px; margin: 0 auto; }
+        #stage { width: fit-content; max-width: 100%; margin: 0 auto; }
+
+        .mini-mode #stage {
+            position: fixed;
+            z-index: 9998;
+            margin: 0;
+            width: 290px;
+            max-width: 100vw;
+            border-radius: 14px;
+            border: 1px solid var(--card-border);
+            background: var(--card-bg);
+            box-shadow: 0 18px 50px var(--shadow-lg);
+            overflow: hidden;
+        }
+        body.mini-mode { overflow: hidden; }
+        .disguised #stage { visibility: hidden; }
+
+        /* ========== 小窗拖拽条 ========== */
+        .mini-bar { display: none; }
+        .mini-mode .mini-bar {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 8px;
+            cursor: grab;
+            background: var(--chip-bg);
+            border-bottom: 1px solid var(--card-border);
+            touch-action: none;
+            font-size: 0.76em;
+            font-weight: 600;
+        }
+        .mini-mode .mini-bar:active { cursor: grabbing; }
+        .mini-grip { color: var(--text-secondary); font-size: 0.9em; letter-spacing: 1px; }
+        .mini-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mini-bar button {
+            border: 1px solid var(--card-border);
+            background: var(--card-bg);
+            color: var(--text-color);
+            border-radius: 6px;
+            padding: 1px 6px;
+            font-size: 0.9em;
+            cursor: pointer;
+            line-height: 1.6;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .mini-bar button:hover { border-color: var(--primary); color: var(--primary); }
+        .mini-bar .fake-btn { background: var(--danger); border-color: var(--danger); color: #fff; }
+        .mini-bar .fake-btn:hover { opacity: 0.88; color: #fff; }
+
+        /* ========== 卡片 ========== */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 18px var(--card-x) 20px;
+            box-shadow: 0 6px 24px var(--shadow);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+        .mini-mode .card { border: none; box-shadow: none; border-radius: 0; padding: 6px 8px 10px; }
+        .mini-mode .head { gap: 6px; }
+        .mini-mode .head h1 { font-size: 1.05em; }
+        .mini-mode .tagline,
+        .mini-mode .settings,
+        .mini-mode .range-viz,
+        .mini-mode .keypad,
+        .mini-mode .history,
+        .mini-mode .hint,
+        .mini-mode .ctrl .slack,
+        .mini-mode .page-extra { display: none; }
+        .mini-mode .chip { min-width: 0; padding: 2px 8px; border-radius: 8px; }
+        .mini-mode .chip-label { display: none; }
+        .mini-mode .chip-value { font-size: 0.8em; }
+        .mini-mode .feedback { font-size: 1.05em; min-height: 0; padding: 8px 10px; }
+        .mini-mode .guess-row input { padding: 7px 10px; }
+        .mini-mode .btn { padding: 7px 12px; font-size: 0.86em; }
+
+        /* ========== 隐身档：小窗固定暗色灰阶 ========== */
+        body.mini-mode {
+            --card-bg: #181b1f;
+            --card-border: #262a2f;
+            --chip-bg: #1d2125;
+            --text-color: #d7dbe0;
+            --text-secondary: #868d94;
+            --shadow-lg: rgba(0, 0, 0, 0);
+        }
+        body.mini-mode #stage {
+            border-color: #2a2f35;
+            box-shadow: none;
+            opacity: 0.64;
+            transition: opacity 0.28s ease;
+        }
+        body.mini-mode #stage:hover,
+        body.mini-mode #stage:active { opacity: 1; }
+        body.mini-mode .mini-bar { background: transparent; border-bottom-color: #21252a; }
+        body.mini-mode .mini-grip,
+        body.mini-mode .mini-title {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            color: #565d64;
+            font-weight: 400;
+            letter-spacing: 0;
+            font-size: 0.92em;
+        }
+        body.mini-mode .mini-bar button { background: transparent; border-color: #2a2f35; color: #848b93; }
+        body.mini-mode .mini-bar button:hover { border-color: #3a4149; color: #aeb6bd; }
+        body.mini-mode .mini-bar .fake-btn,
+        body.mini-mode .mini-bar .fake-btn:hover { background: transparent; color: #848b93; }
+        body.mini-mode .status { display: none; }
+
+        .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+        .head .titles { min-width: 0; }
+        .head h1 { font-size: 2em; font-weight: 800; line-height: 1.1; }
+        .tagline { color: var(--text-secondary); font-size: 0.86em; margin-top: 3px; }
+
+        .scorebox { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+        .chip {
+            background: var(--chip-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 5px 12px;
+            text-align: center;
+            min-width: 54px;
+        }
+        .chip-label { display: block; font-size: 0.7em; color: var(--text-secondary); letter-spacing: 1px; }
+        .chip-value { font-size: 1.15em; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .chip.bump .chip-value { animation: bump 0.3s ease; }
+        @keyframes bump { 30% { transform: scale(1.2); color: var(--primary); } }
+
+        /* ========== 状态条 ========== */
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-top: 12px;
+            padding: 8px 12px;
+            background: var(--chip-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 9px;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+        .status .dot {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: var(--text-secondary);
+        }
+        .status .dot.play { background: var(--primary); animation: pulse 0.9s ease-in-out infinite; }
+        .status .dot.over { background: var(--accent); }
+        @keyframes pulse { 50% { opacity: 0.35; transform: scale(0.8); } }
+
+        /* ========== 设置 ========== */
+        .settings { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+        .settings .lbl { font-size: 0.8em; color: var(--text-secondary); }
+        .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+        .seg button {
+            border: 1px solid var(--card-border);
+            background: var(--chip-bg);
+            color: var(--text-color);
+            border-radius: 8px;
+            padding: 5px 11px;
+            font-size: 0.84em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .seg button:hover { border-color: var(--primary); }
+        .seg button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+        /* ========== 反馈区 ========== */
+        .feedback {
+            margin-top: 12px;
+            padding: 14px 12px;
+            border-radius: 12px;
+            background: var(--chip-bg);
+            border: 1px solid var(--card-border);
+            text-align: center;
+            font-size: 1.3em;
+            font-weight: 800;
+            min-height: 62px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+        .feedback .sub { font-size: 0.58em; font-weight: 600; color: var(--text-secondary); }
+        .feedback.high { border-color: var(--danger); }
+        .feedback.low { border-color: var(--primary); }
+        .feedback.win { border-color: var(--accent); background: rgba(16, 185, 129, 0.1); }
+        .feedback.warn { border-color: var(--warning); }
+        .feedback.shake { animation: shake 0.3s ease; }
+        @keyframes shake {
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-3px); }
+        }
+
+        /* ========== 区间可视化 ========== */
+        .range-viz { margin-top: 14px; }
+        .rv-head {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8em;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            font-variant-numeric: tabular-nums;
+        }
+        .rv-head b { color: var(--text-color); }
+        .rv-track {
+            position: relative;
+            height: 30px;
+            border-radius: 8px;
+            background: var(--chip-bg);
+            border: 1px solid var(--card-border);
+            overflow: hidden;
+        }
+        .rv-win {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            background: rgba(99, 102, 241, 0.22);
+            border-left: 2px solid var(--primary);
+            border-right: 2px solid var(--primary);
+            transition: left 0.35s ease, width 0.35s ease;
+        }
+        .rv-mark {
+            position: absolute;
+            top: 5px;
+            width: 4px;
+            height: 20px;
+            margin-left: -2px;
+            border-radius: 2px;
+            background: var(--text-secondary);
+            opacity: 0.55;
+            transition: opacity 0.2s ease;
+        }
+        .rv-mark.high { background: var(--danger); }
+        .rv-mark.low { background: var(--primary); }
+        .rv-mark.hit { background: var(--accent); opacity: 1; width: 6px; margin-left: -3px; }
+        .rv-mark.last { opacity: 1; }
+
+        /* ========== 输入 ========== */
+        .guess-row { display: flex; gap: 8px; margin-top: 14px; }
+        .guess-row input {
+            flex: 1;
+            min-width: 0;
+            border: 2px solid var(--card-border);
+            background: var(--chip-bg);
+            color: var(--text-color);
+            border-radius: 10px;
+            padding: 11px 14px;
+            font-size: 1.2em;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            outline: none;
+            transition: border-color 0.15s ease;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        .guess-row input:focus { border-color: var(--primary); }
+        .guess-row input:disabled { opacity: 0.5; }
+
+        .btn {
+            border: 1px solid var(--card-border);
+            background: var(--chip-bg);
+            color: var(--text-color);
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 0.9em;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .btn:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+        .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .btn.primary:hover:not(:disabled) { background: var(--primary-hover); color: #fff; }
+        .btn.slack { background: var(--danger); border-color: var(--danger); color: #fff; }
+        .btn.slack:hover:not(:disabled) { background: #b02a37; color: #fff; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn kbd {
+            background: rgba(127, 127, 127, 0.16);
+            border-radius: 4px;
+            padding: 0 5px;
+            font-size: 0.82em;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            margin-left: 3px;
+        }
+        @media (pointer: coarse) { .slack { display: none; } }
+
+        /* ========== 数字键盘 ========== */
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 7px;
+            margin-top: 10px;
+        }
+        .keypad button {
+            border: 1px solid var(--card-border);
+            background: var(--chip-bg);
+            color: var(--text-color);
+            border-radius: 10px;
+            padding: 11px 0;
+            font-size: 1.05em;
+            font-weight: 700;
+            cursor: pointer;
+            font-variant-numeric: tabular-nums;
+            transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+        }
+        .keypad button:hover { border-color: var(--primary); }
+        .keypad button:active { transform: scale(0.96); }
+        .keypad button.wide { grid-column: span 2; }
+        .keypad button.go { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .keypad button.go:hover { background: var(--primary-hover); }
+
+        .ctrl { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
+
+        /* ========== 历史 ========== */
+        .history { margin-top: 14px; }
+        .history .h-title {
+            font-size: 0.78em;
+            color: var(--text-secondary);
+            letter-spacing: 1px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .h-list { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+        .h-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 11px;
+            border-radius: 9px;
+            background: var(--chip-bg);
+            border: 1px solid var(--card-border);
+            font-size: 0.88em;
+            font-variant-numeric: tabular-nums;
+        }
+        .h-item .no { color: var(--text-secondary); min-width: 30px; font-size: 0.86em; }
+        .h-item .val { font-weight: 800; font-size: 1.1em; min-width: 62px; }
+        .h-item .tag { font-weight: 700; }
+        .h-item .rest { margin-left: auto; color: var(--text-secondary); font-size: 0.88em; }
+        .h-item.high .tag { color: var(--danger); }
+        .h-item.low .tag { color: var(--primary); }
+        .h-item.hit .tag { color: var(--accent); }
+        .h-empty { color: var(--text-secondary); font-size: 0.86em; text-align: center; padding: 10px 0; }
+
+        .hint { text-align: center; color: var(--text-secondary); font-size: 0.8em; margin-top: 11px; line-height: 1.6; }
+
+        /* ========== 说明区 ========== */
+        .page-extra { margin-top: 22px; }
+        .guide {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 14px 18px;
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+        .guide summary {
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.95em;
+            list-style: none;
+            position: relative;
+        }
+        .guide summary::before { content: '▸'; position: absolute; left: -16px; top: 0; color: var(--primary); transition: transform 0.2s; }
+        .guide[open] summary::before { transform: rotate(90deg); }
+        .guide ul { margin: 10px 0 0 18px; color: var(--text-secondary); font-size: 0.88em; line-height: 1.9; }
+        .guide kbd {
+            background: var(--chip-bg);
+            border: 1px solid var(--card-border);
+            border-bottom-width: 2px;
+            border-radius: 5px;
+            padding: 1px 6px;
+            font-size: 0.85em;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        }
+        .footer-tip { text-align: center; color: var(--text-secondary); font-size: 0.82em; margin-top: 16px; line-height: 1.6; }
+        .back-link { text-align: center; margin-top: 18px; }
+        .back-link a {
+            display: inline-block;
+            padding: 9px 18px;
+            background: var(--primary);
+            color: #fff;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.92em;
+            transition: background-color 0.2s ease;
+        }
+        .back-link a:hover { background: var(--primary-hover); }
+
+        /* ========== 老板键：假装写代码 ========== */
+        .fake {
+            position: fixed;
+            inset: 0;
+            z-index: 20000;
+            background: #1e1e2e;
+            color: #cdd6f4;
+            display: none;
+            flex-direction: column;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        .fake.show { display: flex; }
+        .fake-top {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            background: #181825;
+            border-bottom: 1px solid #313244;
+            gap: 10px;
+            font-size: 0.8em;
+            color: #a6adc8;
+        }
+        .fake-dots { display: flex; gap: 6px; }
+        .fake-dots span { width: 11px; height: 11px; border-radius: 50%; }
+        .fake-dots .r { background: #f38ba8; }
+        .fake-dots .y { background: #f9e2af; }
+        .fake-dots .g { background: #a6e3a1; }
+        .fake-tab {
+            background: #1e1e2e;
+            color: #cdd6f4;
+            padding: 3px 14px;
+            border-radius: 6px 6px 0 0;
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+        }
+        .fake-top .spacer { flex: 1; }
+        .fake-body { flex: 1; display: flex; min-height: 0; }
+        .fake-side {
+            width: 170px;
+            background: #181825;
+            border-right: 1px solid #313244;
+            padding: 10px 0;
+            font-size: 0.8em;
+            color: #a6adc8;
+            overflow: hidden;
+            line-height: 1.9;
+        }
+        .fake-side .tree { padding: 0 12px; }
+        .fake-side .tree div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .fake-side .tree .dir { color: #89b4fa; }
+        .fake-side .tree .file { padding-left: 16px; }
+        .fake-side .tree .sel { background: #313244; color: #cdd6f4; border-radius: 4px; padding-left: 8px; }
+        .fake-editor { flex: 1; display: flex; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; overflow: auto; padding-bottom: 40px; }
+        .fake-gutter { width: 46px; flex-shrink: 0; text-align: right; color: #585b70; padding: 12px 8px 0 0; user-select: none; white-space: pre; }
+        .fake-code { flex: 1; padding: 12px 16px 0 8px; white-space: pre; min-width: 520px; }
+        .fake-code .cm { color: #6c7086; font-style: italic; }
+        .fake-code .kw { color: #cba6f7; }
+        .fake-code .tp { color: #89dceb; }
+        .fake-code .fn { color: #89b4fa; }
+        .fake-code .st { color: #a6e3a1; }
+        .fake-code .nm { color: #f9e2af; }
+        .fake-code .cur { background: rgba(137, 180, 250, 0.18); }
+        .fake-code .cur::after {
+            content: '';
+            display: inline-block;
+            width: 2px;
+            height: 13px;
+            background: #f38ba8;
+            vertical-align: text-bottom;
+            animation: blink 1s steps(1) infinite;
+            margin-left: 1px;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+        .fake-status {
+            display: flex;
+            gap: 18px;
+            padding: 4px 14px;
+            background: #181825;
+            border-top: 1px solid #313244;
+            color: #a6adc8;
+            font-size: 0.75em;
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+            white-space: nowrap;
+        }
+        .fake-status .ok { color: #a6e3a1; }
+        .fake-status .err { color: #f38ba8; }
+    </style>
+</head>
+
+<body>
+  <main class="page">
+    <div id="stage">
+      <!-- 小窗拖拽条 -->
+      <div class="mini-bar" id="miniBar">
+        <span class="mini-grip">⠿</span>
+        <span class="mini-title">猜数字 · 小窗</span>
+        <button type="button" id="miniNew" title="新游戏 (N)">重开</button>
+        <button type="button" class="fake-btn" id="miniFake" title="老板来了！假装写代码 (`)">伪装</button>
+        <button type="button" id="miniExit" title="退出小窗模式 (M)">✕</button>
+      </div>
+
+      <div class="card">
+        <div class="head">
+          <div class="titles">
+            <h1>猜数字</h1>
+            <p class="tagline">我心里想了一个数，看你几次能猜中</p>
+          </div>
+          <div class="scorebox">
+            <div class="chip" id="chipTries"><span class="chip-label">已猜</span><span class="chip-value" id="statTries">0</span></div>
+            <div class="chip"><span class="chip-label">最佳</span><span class="chip-value" id="statBest">—</span></div>
+            <div class="chip"><span class="chip-label">用时</span><span class="chip-value" id="statTime">0s</span></div>
+          </div>
+        </div>
+
+        <div class="status">
+          <span class="dot play" id="statusDot"></span>
+          <span id="statusText">已生成新数字，开始猜吧</span>
+        </div>
+
+        <div class="settings">
+          <span class="lbl">范围</span>
+          <div class="seg" id="rangeSeg">
+            <button type="button" data-max="100" class="active">1~100</button>
+            <button type="button" data-max="500">1~500</button>
+            <button type="button" data-max="1000">1~1000</button>
+            <button type="button" data-max="10000">1~10000</button>
+          </div>
+        </div>
+
+        <div class="feedback" id="feedback">
+          <span id="fbMain">答案在 1 ~ 100 之间</span>
+          <span class="sub" id="fbSub">每次猜完会提示大了还是小了</span>
+        </div>
+
+        <div class="range-viz">
+          <div class="rv-head">
+            <span>当前区间 <b id="rvLo">1</b> ~ <b id="rvHi">100</b></span>
+            <span>剩 <b id="rvCount">100</b> 个数</span>
+          </div>
+          <div class="rv-track" id="rvTrack">
+            <div class="rv-win" id="rvWin"></div>
+          </div>
+        </div>
+
+        <div class="guess-row">
+          <input type="text" inputmode="numeric" id="guessInput" placeholder="输入数字" autocomplete="off" maxlength="5">
+          <button type="button" class="btn primary" id="guessBtn">猜 <kbd>Enter</kbd></button>
+        </div>
+
+        <div class="keypad" id="keypad">
+          <button type="button" data-k="1">1</button>
+          <button type="button" data-k="2">2</button>
+          <button type="button" data-k="3">3</button>
+          <button type="button" data-k="⌫">⌫</button>
+          <button type="button" data-k="4">4</button>
+          <button type="button" data-k="5">5</button>
+          <button type="button" data-k="6">6</button>
+          <button type="button" data-k="0">0</button>
+          <button type="button" data-k="7">7</button>
+          <button type="button" data-k="8">8</button>
+          <button type="button" data-k="9">9</button>
+          <button type="button" class="go" data-k="go">猜</button>
+        </div>
+
+        <div class="ctrl">
+          <button type="button" class="btn" id="newBtn">🔄 新游戏 <kbd>N</kbd></button>
+          <button type="button" class="btn" id="giveUpBtn">🏳️ 看答案</button>
+          <button type="button" class="btn slack" id="slackBtn">🐟 摸鱼小窗 (M)</button>
+        </div>
+
+        <div class="history">
+          <div class="h-title">猜测记录</div>
+          <div class="h-list" id="hList"><div class="h-empty">还没有猜过</div></div>
+        </div>
+
+        <p class="hint">键盘直接输入数字，回车提交 · <b>N</b> 新游戏 · <b>M</b> 摸鱼小窗 · <b>`</b> 老板键</p>
+      </div>
+    </div>
+
+    <div class="page-extra">
+      <details class="guide" open>
+        <summary>玩法与摸鱼说明</summary>
+        <ul>
+          <li><b>规则</b>：系统在所选范围内随机想一个整数，你每次猜一个数，游戏提示<b>大了</b>还是<b>小了</b>，直到猜中</li>
+          <li><b>区间</b>：每次提示后可能范围会自动收窄，上方进度条直观显示剩余区间和你的历次猜测</li>
+          <li><b>无效输入</b>：已经排除掉的数字、范围外或非数字不会计入次数</li>
+          <li><b>评级</b>：按用了几次猜中评定「神算子 / 厉害 / 不错 / 再接再厉」，每档范围的最佳次数保存在本地</li>
+          <li><b>摸鱼小窗</b>：按 <kbd>M</kbd> 或点「摸鱼小窗」，页面变成可拖动的小窗口，只留输入框和提示，拖到角落继续猜</li>
+          <li><b>老板键</b>：按 <kbd>`</kbd>（Esc 键下方）一键切换到「假装写代码」界面，再按 <kbd>`</kbd> 或 <kbd>Esc</kbd> 回来</li>
+        </ul>
+      </details>
+      <div class="footer-tip">💡 提示：永远猜当前区间的中间值最省次数 —— 1~100 理论上 7 次内必中。</div>
+      <div class="back-link"><a href="./index.html">返回工具列表</a></div>
+    </div>
+  </main>
+
+  <!-- 老板键：假装在写代码 -->
+  <div class="fake" id="fake">
+    <div class="fake-top">
+      <div class="fake-dots"><span class="r"></span><span class="y"></span><span class="g"></span></div>
+      <span class="fake-tab">binary-search.ts</span>
+      <span class="spacer"></span>
+      <span class="running">● tsc --watch · 编译中</span>
+    </div>
+    <div class="fake-body">
+      <div class="fake-side">
+        <div class="tree">
+          <div class="dir">▼ search</div>
+          <div class="file sel">binary-search.ts</div>
+          <div class="file">range.ts</div>
+          <div class="file">guess.ts</div>
+          <div class="dir">▼ engine</div>
+          <div class="file">score.ts</div>
+          <div class="file">stats.ts</div>
+          <div class="dir">▼ tests</div>
+          <div class="file">binary-search.spec.ts</div>
+          <div class="file">range.spec.ts</div>
+        </div>
+      </div>
+      <div class="fake-editor">
+        <div class="fake-gutter" id="fakeGutter"></div>
+        <div class="fake-code" id="fakeCode"></div>
+      </div>
+    </div>
+    <div class="fake-status">
+      <span>binary-search.ts</span>
+      <span class="ok">● Watching</span>
+      <span>行 <span id="fakeLine">24</span>，列 4</span>
+      <span>空格: 4</span>
+      <span>TypeScript 5.4</span>
+      <span class="err">0 错误</span>
+      <span id="fakeClock"></span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ================= 常量与状态 ================= */
+      var KEY = 'guessNumber';
+      var RANGES = [100, 500, 1000, 10000];
+
+      var cfg = { max: 100 };
+      var store = { best: {}, wins: 0, games: 0 };
+
+      var S = {
+        min: 1,
+        max: 100,
+        secret: 0,
+        lo: 1,
+        hi: 100,
+        tries: 0,
+        guesses: [],
+        over: false,
+        won: false,
+        t0: 0,
+        elapsed: 0
+      };
+      var timer = null;
+
+      var $ = function (id) { return document.getElementById(id); };
+      var input = $('guessInput');
+
+      /* ================= 存储 ================= */
+      function lsGet(k, d) {
+        try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; }
+      }
+      function lsSet(k, v) {
+        try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { }
+      }
+      function save() { lsSet(KEY, { cfg: cfg, best: store.best, wins: store.wins, games: store.games }); }
+      function load() {
+        var d = lsGet(KEY, null);
+        if (!d) return;
+        if (d.cfg) {
+          if (RANGES.indexOf(d.cfg.max) >= 0) cfg.max = d.cfg.max;
+        }
+        if (d.best && typeof d.best === 'object') {
+          RANGES.forEach(function (m) {
+            var v = d.best[m];
+            if (typeof v === 'number' && v > 0) store.best[m] = v;
+          });
+        }
+        if (typeof d.wins === 'number') store.wins = d.wins;
+        if (typeof d.games === 'number') store.games = d.games;
+      }
+
+      /* ================= 工具 ================= */
+      function optimal(max) { return Math.ceil(Math.log2(max)); }
+      function fmtTime(sec) {
+        if (sec < 60) return sec + 's';
+        var m = Math.floor(sec / 60), s = sec % 60;
+        return m + 'm' + (s < 10 ? '0' : '') + s + 's';
+      }
+      function grade(tries, max) {
+        var o = optimal(max);
+        if (tries <= o) return { e: '🏆', t: '神算子' };
+        if (tries <= o + 1) return { e: '🥇', t: '厉害' };
+        if (tries <= o + 3) return { e: '🥈', t: '不错' };
+        return { e: '💪', t: '再接再厉' };
+      }
+
+      /* ================= 流程 ================= */
+      function newGame() {
+        S.max = cfg.max;
+        S.min = 1;
+        S.secret = S.min + Math.floor(Math.random() * (S.max - S.min + 1));
+        S.lo = S.min;
+        S.hi = S.max;
+        S.tries = 0;
+        S.guesses = [];
+        S.over = false;
+        S.won = false;
+        S.t0 = Date.now();
+        S.elapsed = 0;
+        if (timer) clearInterval(timer);
+        timer = setInterval(function () {
+          if (!S.over) {
+            S.elapsed = Math.floor((Date.now() - S.t0) / 1000);
+            $('statTime').textContent = fmtTime(S.elapsed);
+          }
+        }, 500);
+        input.disabled = false;
+        input.value = '';
+        input.maxLength = String(S.max).length;
+        input.placeholder = '1 ~ ' + S.max;
+        setFeedback('', '答案在 1 ~ ' + S.max + ' 之间', '每次猜完会提示大了还是小了');
+        render();
+      }
+
+      function setFeedback(kind, main, sub) {
+        var fb = $('feedback');
+        fb.className = 'feedback' + (kind ? ' ' + kind : '');
+        $('fbMain').textContent = main;
+        $('fbSub').textContent = sub || '';
+        if (kind === 'warn') {
+          void fb.offsetWidth;
+          fb.classList.add('shake');
+        }
+      }
+
+      function guess() {
+        if (S.over) { newGame(); return; }
+        var raw = input.value.trim();
+        input.value = '';
+        if (!/^\d+$/.test(raw)) { setFeedback('warn', '请输入数字', '范围 1 ~ ' + S.max); return; }
+        var g = parseInt(raw, 10);
+        if (g < S.min || g > S.max) {
+          setFeedback('warn', g + ' 超出范围', '请输入 ' + S.min + ' ~ ' + S.max + ' 之间的整数');
+          return;
+        }
+        if (g < S.lo || g > S.hi) {
+          setFeedback('warn', g + ' 已经排除过了', '答案只可能在 ' + S.lo + ' ~ ' + S.hi + ' 之间');
+          return;
+        }
+
+        S.tries++;
+        var rec = { v: g, dir: '', lo: S.lo, hi: S.hi };
+
+        if (g === S.secret) {
+          rec.dir = 'hit';
+          S.lo = S.hi = g;
+          S.guesses.push(rec);
+          finish(true);
+          return;
+        }
+
+        if (g > S.secret) { rec.dir = 'high'; S.hi = Math.min(S.hi, g - 1); }
+        else { rec.dir = 'low'; S.lo = Math.max(S.lo, g + 1); }
+        S.guesses.push(rec);
+
+        var left = S.hi - S.lo + 1;
+        if (g > S.secret) {
+          setFeedback('high', '📈 ' + g + ' 大了', '往小猜，答案在 ' + S.lo + ' ~ ' + S.hi + ' 之间，还剩 ' + left + ' 个');
+        } else {
+          setFeedback('low', '📉 ' + g + ' 小了', '往大猜，答案在 ' + S.lo + ' ~ ' + S.hi + ' 之间，还剩 ' + left + ' 个');
+        }
+        render();
+      }
+
+      function finish(won) {
+        S.over = true;
+        S.won = won;
+        S.elapsed = Math.floor((Date.now() - S.t0) / 1000);
+        if (timer) { clearInterval(timer); timer = null; }
+        input.disabled = true;
+        store.games++;
+
+        if (won) {
+          store.wins++;
+          var prev = store.best[S.max];
+          var isRecord = !prev || S.tries < prev;
+          if (isRecord) store.best[S.max] = S.tries;
+          var gInfo = grade(S.tries, S.max);
+          var sub = '第 ' + S.tries + ' 次命中 · 用时 ' + fmtTime(S.elapsed) + ' · 理论最少 ' + optimal(S.max) + ' 次';
+          if (isRecord) sub += ' · 🎉 新纪录';
+          setFeedback('win', gInfo.e + ' ' + gInfo.t + '！答案就是 ' + S.secret, sub);
+          var chip = $('chipTries');
+          chip.classList.remove('bump');
+          void chip.offsetWidth;
+          chip.classList.add('bump');
+        } else {
+          setFeedback('high', '🏳️ 答案是 ' + S.secret, '你猜了 ' + S.tries + ' 次 · 按「猜」或回车再来一局');
+        }
+        save();
+        render();
+      }
+
+      function giveUp() {
+        if (S.over) return;
+        S.guesses.push({ v: S.secret, dir: 'hit', lo: S.min, hi: S.max, revealed: true });
+        finish(false);
+      }
+
+      /* ================= 渲染 ================= */
+      function renderViz() {
+        var track = $('rvTrack');
+        var win = $('rvWin');
+        var span = S.max - S.min;
+        var L = (S.lo - S.min) / span * 100;
+        var W = Math.max(1.2, (S.hi - S.lo) / span * 100);
+        win.style.left = L + '%';
+        win.style.width = W + '%';
+
+        var marks = track.querySelectorAll('.rv-mark');
+        for (var i = 0; i < marks.length; i++) track.removeChild(marks[i]);
+        for (var j = 0; j < S.guesses.length; j++) {
+          var g = S.guesses[j];
+          var m = document.createElement('div');
+          m.className = 'rv-mark ' + g.dir + (j === S.guesses.length - 1 ? ' last' : '');
+          m.style.left = ((g.v - S.min) / span * 100) + '%';
+          track.appendChild(m);
+        }
+        $('rvLo').textContent = S.lo;
+        $('rvHi').textContent = S.hi;
+        $('rvCount').textContent = S.hi - S.lo + 1;
+      }
+
+      function renderHistory() {
+        var list = $('hList');
+        list.innerHTML = '';
+        if (!S.guesses.length) {
+          list.innerHTML = '<div class="h-empty">还没有猜过</div>';
+          return;
+        }
+        for (var i = S.guesses.length - 1; i >= 0; i--) {
+          var g = S.guesses[i];
+          var row = document.createElement('div');
+          row.className = 'h-item ' + g.dir;
+          var tag = g.dir === 'high' ? '大了 ↓' : (g.dir === 'low' ? '小了 ↑' : (g.revealed ? '答案' : '命中 🎯'));
+          var rest = (g.dir === 'hit') ? '' : ('剩 ' + (g.hi - g.lo + 1) + ' 个');
+          row.innerHTML =
+            '<span class="no">#' + (i + 1) + '</span>' +
+            '<span class="val">' + g.v + '</span>' +
+            '<span class="tag">' + tag + '</span>' +
+            '<span class="rest">' + rest + '</span>';
+          list.appendChild(row);
+        }
+      }
+
+      function render() {
+        $('statTries').textContent = S.tries;
+        $('statBest').textContent = store.best[S.max] ? store.best[S.max] + ' 次' : '—';
+        $('statTime').textContent = fmtTime(S.elapsed);
+
+        $('statusDot').className = 'dot ' + (S.over ? 'over' : 'play');
+        if (S.over) {
+          $('statusText').textContent = S.won
+            ? '🎉 猜中了！共 ' + S.tries + ' 次，用时 ' + fmtTime(S.elapsed)
+            : '本局结束，答案是 ' + S.secret;
+        } else {
+          $('statusText').textContent = '答案在 ' + S.lo + ' ~ ' + S.hi + ' 之间（' + S.max + ' 档）';
+        }
+
+        $('guessBtn').firstChild.nodeValue = S.over ? '再来一局 ' : '猜 ';
+        $('giveUpBtn').disabled = S.over;
+
+        Array.prototype.forEach.call($('rangeSeg').querySelectorAll('button'), function (b) {
+          b.classList.toggle('active', parseInt(b.getAttribute('data-max'), 10) === cfg.max);
+        });
+
+        renderViz();
+        renderHistory();
+      }
+
+      /* ================= 小窗 / 老板键 ================= */
+      var stage = $('stage');
+      function clampStagePos() {
+        var r = stage.getBoundingClientRect();
+        var l = parseFloat(stage.style.left), t = parseFloat(stage.style.top);
+        if (isNaN(l)) l = r.left;
+        if (isNaN(t)) t = r.top;
+        stage.style.left = Math.min(Math.max(0, l), Math.max(0, window.innerWidth - r.width)) + 'px';
+        stage.style.top = Math.min(Math.max(0, t), Math.max(0, window.innerHeight - r.height)) + 'px';
+      }
+
+      function toggleMini() {
+        var on = document.body.classList.toggle('mini-mode');
+        var miniTitle = document.querySelector('.mini-title');
+        if (on) {
+          if (miniTitle) miniTitle.textContent = 'npm · test --watch';
+          var r = stage.getBoundingClientRect();
+          stage.style.left = Math.max(8, window.innerWidth - r.width - 14) + 'px';
+          stage.style.top = Math.max(8, window.innerHeight - r.height - 14) + 'px';
+        } else {
+          stage.style.left = '';
+          stage.style.top = '';
+          if (miniTitle) miniTitle.textContent = '猜数字 · 小窗';
+          exitFake();
+        }
+        window.setTimeout(function () {
+          if (document.body.classList.contains('mini-mode')) clampStagePos();
+        }, 0);
+      }
+
+      function enterFake() {
+        document.body.classList.add('disguised');
+        $('fake').classList.add('show');
+        updateFakeClock();
+        document.title = 'binary-search.ts — 编辑中';
+        if (input && input.blur) input.blur();
+      }
+      function exitFake() {
+        document.body.classList.remove('disguised');
+        $('fake').classList.remove('show');
+        document.title = document.title.replace(/ — 编辑中$/, '');
+      }
+      function updateFakeClock() {
+        var now = new Date();
+        function p2(n) { return n < 10 ? '0' + n : '' + n; }
+        var el = $('fakeClock');
+        if (el) el.textContent = (now.getMonth() + 1) + '-' + p2(now.getDate()) + ' ' + p2(now.getHours()) + ':' + p2(now.getMinutes());
+      }
+
+      var drag = null;
+      var miniBar = $('miniBar');
+      miniBar.addEventListener('pointerdown', function (e) {
+        if (e.target.closest('button')) return;
+        var r = stage.getBoundingClientRect();
+        drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+        miniBar.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      miniBar.addEventListener('pointermove', function (e) {
+        if (!drag) return;
+        var w = stage.offsetWidth, h = stage.offsetHeight;
+        stage.style.left = Math.min(Math.max(0, e.clientX - drag.dx), Math.max(0, window.innerWidth - w)) + 'px';
+        stage.style.top = Math.min(Math.max(0, e.clientY - drag.dy), Math.max(0, window.innerHeight - h)) + 'px';
+      });
+      miniBar.addEventListener('pointerup', function () { drag = null; });
+      miniBar.addEventListener('pointercancel', function () { drag = null; });
+
+      /* ================= 事件绑定 ================= */
+      $('guessBtn').addEventListener('click', guess);
+      $('newBtn').addEventListener('click', newGame);
+      $('miniNew').addEventListener('click', newGame);
+      $('giveUpBtn').addEventListener('click', giveUp);
+      $('slackBtn').addEventListener('click', toggleMini);
+      $('miniFake').addEventListener('click', enterFake);
+      $('miniExit').addEventListener('click', toggleMini);
+
+      $('rangeSeg').addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b) return;
+        var m = parseInt(b.getAttribute('data-max'), 10);
+        if (m === cfg.max) return;
+        cfg.max = m;
+        save();
+        newGame();
+      });
+
+      // 数字键盘：不抢输入框焦点（mousedown 阻止默认行为），避免触屏弹出系统键盘
+      $('keypad').addEventListener('mousedown', function (e) {
+        if (e.target.closest('button')) e.preventDefault();
+      });
+      $('keypad').addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b || input.disabled) return;
+        var k = b.getAttribute('data-k');
+        if (k === 'go') { guess(); return; }
+        if (k === '⌫') { input.value = input.value.slice(0, -1); return; }
+        if (input.value.length >= input.maxLength) return;
+        var next = input.value + k;
+        if (parseInt(next, 10) > S.max) return;
+        input.value = next;
+      });
+
+      input.addEventListener('input', function () {
+        var v = input.value.replace(/\D+/g, '');
+        if (v !== input.value) input.value = v;
+      });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); guess(); }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.code === 'Backquote') {
+          e.preventDefault();
+          if (!e.repeat) {
+            if ($('fake').classList.contains('show')) exitFake(); else enterFake();
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          if ($('fake').classList.contains('show')) { exitFake(); e.preventDefault(); }
+          return;
+        }
+        if (document.body.classList.contains('disguised')) return;
+        var ae = document.activeElement, tag = ae ? ae.tagName : '';
+        if (tag === 'INPUT' || tag === 'SELECT') return;
+        if (tag === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
+        var k = e.key.toLowerCase();
+        if (k === 'm') { toggleMini(); e.preventDefault(); return; }
+        if (e.repeat) return;
+        if (k === 'n') { newGame(); e.preventDefault(); return; }
+        if (k === 'enter' && S.over) { newGame(); e.preventDefault(); return; }
+        if (/^\d$/.test(k) && !input.disabled) {
+          input.focus();
+          input.value = k;
+          e.preventDefault();
+        }
+      });
+
+      window.addEventListener('resize', function () {
+        if (document.body.classList.contains('mini-mode')) clampStagePos();
+      });
+
+      /* ================= 老板键假代码 ================= */
+      var fakeLines = [
+        '<span class="cm">// 二分猜数：每次砍掉一半区间</span>',
+        '<span class="kw">import</span> { <span class="tp">Range</span> } <span class="kw">from</span> <span class="st">"./range"</span>;',
+        '<span class="kw">import</span> { <span class="fn">narrow</span> } <span class="kw">from</span> <span class="st">"./guess"</span>;',
+        '',
+        '<span class="kw">export function</span> <span class="fn">nextGuess</span>(r: <span class="tp">Range</span>): <span class="tp">number</span> {',
+        '  <span class="kw">if</span> (r.lo &gt;= r.hi) <span class="kw">return</span> r.lo;',
+        '',
+        '  <span class="cm">// 取中点，避免溢出写法</span>',
+        '  <span class="kw">const</span> mid = r.lo + ((r.hi - r.lo) &gt;&gt; <span class="nm">1</span>);',
+        '  <span class="kw">const</span> steps = Math.ceil(Math.log2(r.size));',
+        '',
+        '  <span class="kw">return</span> {',
+        '    mid,<span class="cur"></span>',
+        '    steps,',
+        '    next: (tooHigh: <span class="tp">boolean</span>) =&gt;',
+        '      <span class="fn">narrow</span>(r, tooHigh ? r.lo : mid + <span class="nm">1</span>, tooHigh ? mid - <span class="nm">1</span> : r.hi),',
+        '  } <span class="kw">as unknown as</span> <span class="tp">number</span>;',
+        '}',
+        ''
+      ].join('\n');
+      $('fakeCode').innerHTML = fakeLines;
+      var gutter = '';
+      for (var gl = 1; gl <= fakeLines.split('\n').length; gl++) gutter += gl + '\n';
+      $('fakeGutter').textContent = gutter;
+
+      /* ================= 启动 ================= */
+      (function init() {
+        load();
+        newGame();
+      })();
+    })();
+  </script>
+</body>
+
+</html>
