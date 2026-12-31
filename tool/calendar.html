@@ -46,7 +46,10 @@
 
     .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
     .brand{display:flex;align-items:baseline;gap:9px;font-size:11px;letter-spacing:.3em;
-      color:rgba(255,255,255,.6);text-transform:uppercase}
+      color:rgba(255,255,255,.6);text-transform:uppercase;text-decoration:none;
+      padding:6px 8px;margin:-6px -8px;border-radius:10px;cursor:pointer;
+      transition:background .18s,color .18s}
+    .brand:hover{background:rgba(255,255,255,.1);color:rgba(255,255,255,.8)}
     .brand b{font-family:"Noto Serif SC",serif;font-weight:700;font-size:15px;
       letter-spacing:.17em;color:#fff}
     .top .iconbtn{opacity:.7}
@@ -219,7 +222,7 @@
 
   <div class="app">
     <header class="top">
-      <div class="brand"><b>日历</b><span>Wallpaper Calendar</span></div>
+      <a class="brand" href="./index.html" title="返回工具列表"><b>日历</b><span>Wallpaper Calendar</span></a>
       <button class="iconbtn" id="btnFull" title="全屏" aria-label="全屏">⛶</button>
     </header>
 
