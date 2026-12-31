@@ -4,425 +4,276 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a0c10">
   <title>日历</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --bg-color: #ffffff;
-      --text-color: #333333;
-      --text-secondary: #666666;
-      --card-bg: #f9f9f9;
-      --card-border: #dddddd;
-      --button-bg: #28a745;
-      --button-hover: #218838;
-      --shadow: rgba(0, 0, 0, 0.1);
-      --today-bg: #28a745;
-      --weekend-color: #e74c3c;
-      --other-month-color: #bbbbbb;
-      --cell-hover-bg: #e8f5e9;
-      --cell-hover-border: #c3e6cb;
+    /* ===== 基础 ===== */
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0}
+    body{
+      min-height:100dvh;
+      background:#0a0c10;
+      color:#fff;
+      font-family:Inter,"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+      -webkit-font-smoothing:antialiased;
+      overflow-x:hidden;
     }
+    button{font-family:inherit}
+    a{color:inherit}
 
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg-color: #1a1a1a;
-        --text-color: #ffffff;
-        --text-secondary: #cccccc;
-        --card-bg: #2d2d2d;
-        --card-border: #555555;
-        --button-bg: #28a745;
-        --button-hover: #34ce57;
-        --shadow: rgba(0, 0, 0, 0.3);
-        --today-bg: #28a745;
-        --weekend-color: #ff6b6b;
-        --other-month-color: #666666;
-        --cell-hover-bg: #1e4620;
-        --cell-hover-border: #2d5f2e;
-      }
+    /* ===== 壁纸层 ===== */
+    .wall{position:fixed;inset:0;z-index:0;overflow:hidden;
+      background:linear-gradient(150deg,#0c1a22 0%,#16333d 42%,#0a2a33 72%,#071a24 100%)}
+    .wall .ly{position:absolute;inset:0;background-size:cover;background-position:center;
+      background-repeat:no-repeat;opacity:0;transform:scale(1.04);
+      transition:opacity 1.2s ease;will-change:opacity,transform}
+    .wall .ly.on{opacity:1;animation:kb 26s ease-out forwards}
+    @keyframes kb{from{transform:scale(1.04)}to{transform:scale(1.13)}}
+
+    .veil{position:fixed;inset:0;z-index:1;pointer-events:none;
+      background:
+        radial-gradient(85% 65% at 16% 104%, rgba(0,0,0,.58), transparent 62%),
+        radial-gradient(65% 55% at 92% -6%, rgba(0,0,0,.34), transparent 58%),
+        linear-gradient(90deg, rgba(6,8,11,.52) 0%, rgba(6,8,11,.18) 30%, rgba(6,8,11,0) 58%),
+        linear-gradient(180deg, rgba(6,8,11,.44) 0%, rgba(6,8,11,.05) 30%, rgba(6,8,11,.12) 55%, rgba(6,8,11,.72) 100%)}
+
+    /* ===== 布局 ===== */
+    .app{position:relative;z-index:2;min-height:100dvh;display:flex;flex-direction:column;
+      gap:clamp(12px,2vh,24px);padding:clamp(16px,2.6vw,38px)}
+
+    .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .brand{display:flex;align-items:baseline;gap:9px;font-size:11px;letter-spacing:.3em;
+      color:rgba(255,255,255,.6);text-transform:uppercase}
+    .brand b{font-family:"Noto Serif SC",serif;font-weight:700;font-size:15px;
+      letter-spacing:.17em;color:#fff}
+    .top .iconbtn{opacity:.7}
+    .top .iconbtn:hover{opacity:1}
+
+    .stage{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,558px);
+      align-items:center;gap:clamp(20px,4vw,72px)}
+
+    /* ===== 左栏：时钟 ===== */
+    .now{display:flex;flex-direction:column;min-width:0}
+    .clock{display:flex;align-items:flex-start;font-weight:200;
+      font-size:clamp(54px,8.2vw,130px);line-height:.88;letter-spacing:-.045em;
+      font-variant-numeric:tabular-nums;text-shadow:0 10px 46px rgba(0,0,0,.55)}
+    .clock .sep{padding:0 .03em;opacity:.45;font-weight:200}
+    .clock .sec{font-size:.24em;font-weight:300;margin-top:.74em;margin-left:.14em;
+      color:rgba(255,255,255,.68);letter-spacing:0}
+    .date{margin-top:clamp(10px,1.8vh,20px);font-size:clamp(15px,1.45vw,18px);
+      letter-spacing:.02em;color:rgba(255,255,255,.92)}
+    .date em{font-style:normal;color:rgba(255,255,255,.58)}
+    .lunar{margin-top:7px;font-family:"Noto Serif SC",serif;font-size:clamp(14px,1.3vw,17px);
+      color:rgba(255,255,255,.76);letter-spacing:.05em}
+    .tags{margin-top:clamp(12px,2vh,20px);display:flex;flex-wrap:wrap;gap:8px}
+    .tag{padding:5px 13px;border-radius:99px;font-size:12.5px;line-height:1.5;
+      border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);
+      -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff}
+    .tag.gold{border-color:rgba(255,214,150,.5);background:rgba(255,203,120,.16);color:#ffe3b6}
+
+    /* ===== 右栏：日历卡 ===== */
+    .cal{width:100%;max-width:558px;justify-self:end;
+      background:linear-gradient(168deg,rgba(255,255,255,.15),rgba(255,255,255,.045));
+      border:1px solid rgba(255,255,255,.17);border-radius:28px;
+      padding:clamp(18px,2vw,26px);
+      -webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%);
+      box-shadow:0 40px 90px -42px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.24)}
+
+    .calhead{position:relative;display:flex;align-items:center;gap:10px;min-width:0}
+    .mon{display:flex;align-items:baseline;gap:7px;font-variant-numeric:tabular-nums;margin:0 2px;min-width:0;
+      padding:2px 8px;margin-left:-8px;border-radius:12px;cursor:pointer;user-select:none;transition:background .16s}
+    .mon:hover,.yblock:hover{background:rgba(255,255,255,.1)}
+    .mon b{font-family:"Noto Serif SC",serif;font-size:clamp(38px,4.2vw,52px);
+      font-weight:700;line-height:1;letter-spacing:-.01em}
+    .mon span{font-size:14px;color:rgba(255,255,255,.7)}
+    .yblock{margin-left:auto;text-align:right;line-height:1.45;min-width:0;padding:2px 8px;border-radius:12px;
+      cursor:pointer;user-select:none;transition:background .16s}
+    .yblock b{display:block;font-size:13.5px;font-weight:500;
+      color:rgba(255,255,255,.92);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+    .yblock small{font-size:11.5px;color:rgba(255,255,255,.55);letter-spacing:.04em}
+    .todaybtn{height:30px;padding:0 12px;margin-left:8px;flex:0 0 auto}
+
+    .iconbtn{width:33px;height:33px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;
+      border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;
+      cursor:pointer;transition:background .18s,transform .18s,border-color .18s;
+      font-size:17px;line-height:1;padding:0 0 2px}
+    .iconbtn:hover{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.34)}
+    .iconbtn:active{transform:scale(.94)}
+
+    .wk{display:grid;grid-template-columns:repeat(7,1fr);margin-top:clamp(14px,2vh,22px);
+      padding-bottom:9px;border-bottom:1px solid rgba(255,255,255,.13);
+      font-size:11.5px;letter-spacing:.1em;color:rgba(255,255,255,.5);text-align:center}
+    .wk i{font-style:normal}
+    .wk i.we{color:rgba(255,214,150,.75)}
+
+    .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:9px}
+    .cell{position:relative;min-height:clamp(47px,6.2vh,60px);border-radius:14px;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+      cursor:pointer;user-select:none;
+      transition:background .16s,box-shadow .16s,transform .16s}
+    .cell:hover{background:rgba(255,255,255,.1)}
+    .cell .d{font-size:clamp(15px,1.45vw,17px);font-weight:400;line-height:1;
+      font-variant-numeric:tabular-nums}
+    .cell .l{font-size:10.5px;line-height:1;color:rgba(255,255,255,.5);
+      max-width:100%;padding:0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cell.out{opacity:.3}
+    .cell.out .d{font-weight:300}
+    .cell.we .d{color:#ffe2bd}
+    .cell.fest .l{color:#ffd79a}
+    .cell.sel{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.72)}
+    .cell.today{background:rgba(255,255,255,.94);box-shadow:0 12px 28px -12px rgba(0,0,0,.75)}
+    .cell.today .d{color:#0d1116;font-weight:600}
+    .cell.today .l{color:rgba(13,17,22,.6)}
+    .cell.today:hover{background:#fff}
+
+    .detail{display:flex;flex-wrap:wrap;align-items:center;gap:9px;min-height:19px;
+      margin-top:15px;padding-top:13px;border-top:1px solid rgba(255,255,255,.13);
+      font-size:12.5px;color:rgba(255,255,255,.66)}
+    .detail b{font-weight:500;color:#fff}
+    .detail b.gold{color:#ffd79a}
+    .detail .dot{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.34);
+      font-style:normal;flex:0 0 auto}
+    .calnote{margin-top:6px;font-size:11px;letter-spacing:.05em;color:rgba(255,255,255,.34)}
+
+    /* ===== 年月选择面板 ===== */
+    .picker{display:none;position:absolute;top:calc(100% + 8px);left:38px;z-index:30;width:296px;
+      max-width:calc(100vw - 40px);padding:14px;border-radius:18px;
+      background:rgba(22,26,32,.94);border:1px solid rgba(255,255,255,.18);
+      box-shadow:0 24px 60px -20px rgba(0,0,0,.8);
+      -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+    .picker.show{display:block;animation:pop .18s ease-out}
+    @keyframes pop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+    .picker-y{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;
+      font-size:13.5px;font-weight:500;color:rgba(255,255,255,.92);font-variant-numeric:tabular-nums}
+    .picker-y span{min-width:72px;text-align:center}
+    .pnav{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+      border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;
+      font-size:17px;line-height:1;padding:0 0 2px;cursor:pointer;transition:background .18s}
+    .pnav:hover{background:rgba(255,255,255,.2)}
+    .pmonths{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+    .pmonth{height:36px;border-radius:10px;border:1px solid transparent;background:rgba(255,255,255,.08);
+      color:rgba(255,255,255,.86);font-size:13px;cursor:pointer;transition:background .15s}
+    .pmonth:hover{background:rgba(255,255,255,.18)}
+    .pmonth.active{background:rgba(255,255,255,.94);color:#0d1116;font-weight:600}
+
+    /* ===== 底栏 ===== */
+    .foot{display:flex;align-items:flex-end;justify-content:space-between;
+      gap:14px;flex-wrap:wrap}
+    .src{min-width:0;max-width:min(600px,62vw)}
+    .src.hide{visibility:hidden}
+    .src-t{display:flex;align-items:center;gap:8px;font-size:13px;color:rgba(255,255,255,.9)}
+    .src-t .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .badge{flex:0 0 auto;font-size:10px;letter-spacing:.06em;padding:2.5px 7px;border-radius:6px;
+      border:1px solid rgba(255,255,255,.24);color:rgba(255,255,255,.68)}
+    .src-s{display:inline-block;margin-top:5px;font-size:11.5px;line-height:1.6;color:rgba(255,255,255,.52);
+      text-decoration:none}
+    .src-s:hover{color:rgba(255,255,255,.8)}
+    .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .pill{height:33px;padding:0 14px;border-radius:99px;display:inline-flex;align-items:center;gap:6px;
+      font-size:12.5px;line-height:1;border:1px solid rgba(255,255,255,.22);
+      background:rgba(255,255,255,.08);color:#fff;cursor:pointer;text-decoration:none;
+      white-space:nowrap;transition:background .18s,transform .18s,opacity .18s;
+      -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+    .pill:hover{background:rgba(255,255,255,.19)}
+    .pill:active{transform:scale(.97)}
+    .pill.hide{display:none}
+    .hint{font-size:11px;color:rgba(255,255,255,.34);letter-spacing:.02em;margin-left:4px}
+
+    /* ===== 响应式 ===== */
+    @media (max-width:900px){
+      .stage{grid-template-columns:minmax(0,1fr);align-items:start;gap:20px}
+      .cal{max-width:none;justify-self:stretch}
+      .clock{font-size:clamp(46px,12.5vw,82px)}
+      .src{max-width:none}
+      .hint{display:none}
     }
-
-    * {
-      box-sizing: border-box;
+    @media (max-width:560px){
+      .brand span{display:none}
+      .cal{border-radius:22px;padding:16px}
+      .calhead{gap:6px}
+      .mon b{font-size:32px}
+      .mon span{font-size:13px}
+      .yblock small{display:none}
+      .todaybtn{padding:0 10px;margin-left:4px}
+      .cell{min-height:44px;border-radius:12px}
+      .cell .l{font-size:10px}
+      .foot{align-items:flex-start;flex-direction:column}
+      .tools{width:100%}
     }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-      margin: 0;
-      padding: 20px;
-      background-color: var(--bg-color);
-      color: var(--text-color);
-      transition: background-color 0.3s ease, color 0.3s ease;
-    }
-
-    .container {
-      max-width: 900px;
-      margin: 0 auto;
-    }
-
-    h1 {
-      text-align: center;
-      font-size: 2.5em;
-      color: var(--text-color);
-      margin-bottom: 10px;
-    }
-
-    .subtitle {
-      text-align: center;
-      color: var(--text-secondary);
-      margin-bottom: 30px;
-      font-size: 0.95em;
-    }
-
-    .calendar-card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
-      padding: 25px;
-      box-shadow: 0 2px 4px var(--shadow);
-      transition: background-color 0.3s ease, border-color 0.3s ease;
-      max-width: 620px;
-      margin-left: auto;
-      margin-right: auto;
-    }
-
-    .calendar-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 20px;
-    }
-
-    .nav-btn {
-      padding: 8px 18px;
-      border: none;
-      border-radius: 5px;
-      font-size: 1em;
-      font-weight: 600;
-      cursor: pointer;
-      background-color: var(--button-bg);
-      color: white;
-      transition: background-color 0.2s ease;
-    }
-
-    .nav-btn:hover {
-      background-color: var(--button-hover);
-    }
-
-    .month-title {
-      font-size: 1.6em;
-      font-weight: 600;
-      color: var(--text-color);
-      min-width: 180px;
-      text-align: center;
-      cursor: pointer;
-      user-select: none;
-      padding: 4px 12px;
-      border-radius: 5px;
-      transition: background-color 0.2s ease, color 0.2s ease;
-    }
-
-    .month-title:hover {
-      color: var(--button-bg);
-      background-color: var(--cell-hover-bg);
-    }
-
-    .picker-panel {
-      display: none;
-      margin: 0 auto 15px;
-      padding: 15px;
-      background: var(--bg-color);
-      border: 1px solid var(--card-border);
-      border-radius: 6px;
-      max-width: 360px;
-      box-shadow: 0 2px 6px var(--shadow);
-    }
-
-    .picker-panel.show {
-      display: block;
-    }
-
-    .picker-year {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-
-    .picker-nav {
-      width: 34px;
-      height: 34px;
-      border: 1px solid var(--card-border);
-      border-radius: 4px;
-      background: transparent;
-      color: var(--text-color);
-      font-size: 1.15em;
-      cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
-    }
-
-    .picker-nav:hover {
-      background-color: var(--cell-hover-bg);
-      border-color: var(--button-bg);
-    }
-
-    #pickerYear {
-      font-size: 1.1em;
-      font-weight: 600;
-      color: var(--text-color);
-      min-width: 80px;
-      text-align: center;
-    }
-
-    .picker-months {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-    }
-
-    .picker-month-btn {
-      padding: 8px 0;
-      border: 1px solid var(--card-border);
-      border-radius: 4px;
-      background: transparent;
-      color: var(--text-color);
-      cursor: pointer;
-      font-size: 0.9em;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
-    }
-
-    .picker-month-btn:hover {
-      background-color: var(--cell-hover-bg);
-    }
-
-    .picker-month-btn.active {
-      background-color: var(--button-bg);
-      color: white;
-      border-color: var(--button-bg);
-    }
-
-    .today-btn {
-      display: block;
-      margin: 0 auto 20px;
-      padding: 6px 16px;
-      border: 1px solid var(--card-border);
-      border-radius: 4px;
-      font-size: 0.85em;
-      cursor: pointer;
-      background: transparent;
-      color: var(--text-secondary);
-      transition: all 0.2s ease;
-    }
-
-    .today-btn:hover {
-      border-color: var(--button-bg);
-      color: var(--button-bg);
-    }
-
-    .calendar-table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-    }
-
-    .calendar-table th {
-      padding: 12px 0;
-      font-size: 0.9em;
-      font-weight: 600;
-      color: var(--text-secondary);
-      border-bottom: 2px solid var(--card-border);
-      text-align: center;
-    }
-
-    .calendar-table td {
-      padding: 0;
-      text-align: center;
-      vertical-align: middle;
-    }
-
-    .day-cell {
-      height: 70px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      border-radius: 6px;
-      margin: 3px;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
-      font-size: 1.05em;
-    }
-
-    .day-cell:hover {
-      background-color: var(--cell-hover-bg);
-      border: 1px solid var(--cell-hover-border);
-    }
-
-    .day-cell.today {
-      background-color: var(--today-bg);
-      color: white;
-      font-weight: 700;
-    }
-
-    .day-cell.today:hover {
-      background-color: var(--button-hover);
-      border-color: var(--button-hover);
-    }
-
-    .day-cell.weekend {
-      color: var(--weekend-color);
-    }
-
-    .day-cell.other-month {
-      color: var(--other-month-color);
-    }
-
-    .day-cell.selected {
-      border: 2px solid var(--button-bg);
-    }
-
-    .lunar {
-      font-size: 0.65em;
-      color: var(--text-secondary);
-      margin-top: 2px;
-    }
-
-    .day-cell.today .lunar {
-      color: rgba(255, 255, 255, 0.85);
-    }
-
-    .day-cell.other-month .lunar {
-      color: var(--other-month-color);
-    }
-
-    .info-box {
-      margin-top: 20px;
-      padding: 12px 15px;
-      background: var(--bg-color);
-      border: 1px solid var(--card-border);
-      border-radius: 4px;
-      font-size: 0.95em;
-      color: var(--text-secondary);
-      text-align: center;
-      display: none;
-    }
-
-    .info-box.show {
-      display: block;
-    }
-
-    .info-box span {
-      font-weight: 600;
-      color: var(--text-color);
-    }
-
-    .back-link {
-      display: inline-block;
-      margin-top: 30px;
-      padding: 10px 20px;
-      background: var(--button-bg);
-      color: white;
-      text-decoration: none;
-      border-radius: 5px;
-      font-weight: bold;
-      transition: background-color 0.2s ease;
-    }
-
-    .back-link:hover {
-      background: var(--button-hover);
-    }
-
-    .center {
-      text-align: center;
-    }
-
-    @media (max-width: 600px) {
-      body {
-        padding: 15px;
-      }
-
-      h1 {
-        font-size: 2em;
-      }
-
-      .calendar-card {
-        padding: 15px;
-      }
-
-      .day-cell {
-        height: 50px;
-        font-size: 0.9em;
-      }
-
-      .lunar {
-        font-size: 0.55em;
-      }
-
-      .month-title {
-        font-size: 1.3em;
-        min-width: 130px;
-      }
-
-      .nav-btn {
-        padding: 6px 14px;
-        font-size: 0.9em;
-      }
+    @media (prefers-reduced-motion:reduce){
+      .wall .ly.on{animation:none}
+      .wall .ly{transition:opacity .3s ease}
     }
   </style>
 </head>
 
 <body>
-  <div class="container">
-    <h1>日历</h1>
-    <p class="subtitle">周一为每周第一天，支持月份切换与今日高亮</p>
+  <div class="wall" aria-hidden="true">
+    <div class="ly" id="ly0" style="z-index:1"></div>
+    <div class="ly" id="ly1" style="z-index:2"></div>
+  </div>
+  <div class="veil" aria-hidden="true"></div>
 
-    <div class="calendar-card">
-      <div class="calendar-header">
-        <button class="nav-btn" onclick="changeMonth(-1)">上个月</button>
-        <div class="month-title" id="monthTitle" onclick="togglePicker()">-</div>
-        <button class="nav-btn" onclick="changeMonth(1)">下个月</button>
-      </div>
+  <div class="app">
+    <header class="top">
+      <div class="brand"><b>日历</b><span>Wallpaper Calendar</span></div>
+      <button class="iconbtn" id="btnFull" title="全屏" aria-label="全屏">⛶</button>
+    </header>
 
-      <div id="pickerPanel" class="picker-panel">
-        <div class="picker-year">
-          <button class="picker-nav" onclick="changePickerYear(-1)" title="上一年">‹</button>
-          <span id="pickerYear">-</span>
-          <button class="picker-nav" onclick="changePickerYear(1)" title="下一年">›</button>
+    <main class="stage">
+      <section class="now">
+        <div class="clock"><span id="hh">--</span><span class="sep">:</span><span id="mm">--</span><span class="sec" id="ss">--</span></div>
+        <div class="date" id="dateLine">-</div>
+        <div class="lunar" id="lunarLine">-</div>
+        <div class="tags" id="tags"></div>
+      </section>
+
+      <section class="cal" aria-label="月历">
+        <div class="calhead">
+          <button class="iconbtn" id="btnPrevM" title="上个月（←）" aria-label="上个月">‹</button>
+          <div class="mon" id="monTitle" title="选择年月"><b id="mBig">-</b><span>月</span></div>
+          <button class="iconbtn" id="btnNextM" title="下个月（→）" aria-label="下个月">›</button>
+          <div class="yblock" id="yBlock" title="选择年月"><b id="yYear">-</b><small id="ganZhi">-</small></div>
+          <button class="pill todaybtn" id="btnToday" title="回到今天（T）">今天</button>
+
+          <div class="picker" id="picker">
+            <div class="picker-y">
+              <button class="pnav" id="pPrevY" title="上一年">‹</button>
+              <span id="pYear">-</span>
+              <button class="pnav" id="pNextY" title="下一年">›</button>
+            </div>
+            <div class="pmonths" id="pMonths"></div>
+          </div>
         </div>
-        <div class="picker-months" id="pickerMonths"></div>
+
+        <div class="wk"><i>一</i><i>二</i><i>三</i><i>四</i><i>五</i><i class="we">六</i><i class="we">日</i></div>
+        <div class="grid" id="grid"></div>
+        <div class="detail" id="detail"></div>
+        <div class="calnote" id="calNote"></div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="src hide" id="src">
+        <div class="src-t"><span class="badge">必应每日壁纸</span><span class="txt" id="srcT"></span></div>
+        <a class="src-s" id="srcS" target="_blank" rel="noopener" href="#"></a>
       </div>
-
-      <button class="today-btn" onclick="goToday()">回到今天</button>
-
-      <table class="calendar-table">
-        <thead>
-          <tr>
-            <th>一</th>
-            <th>二</th>
-            <th>三</th>
-            <th>四</th>
-            <th>五</th>
-            <th>六</th>
-            <th>日</th>
-          </tr>
-        </thead>
-        <tbody id="calendarBody">
-        </tbody>
-      </table>
-
-      <div id="infoBox" class="info-box">
-        已选择：<span id="selectedDate">-</span>　农历：<span id="lunarDate">-</span>
+      <div class="tools">
+        <button class="pill" id="btnPrevW" title="上一张壁纸（↑）">‹ 上一张</button>
+        <button class="pill" id="btnNextW" title="下一张壁纸（↓）">下一张 ›</button>
+        <a class="pill hide" id="dl" target="_blank" rel="noopener" href="#">原图 4K ↗</a>
+        <span class="hint">← → 换月 · ↑ ↓ 换壁纸 · T 今天 · 点击月份选择年月</span>
       </div>
-    </div>
-
-    <div class="center">
-      <a href="./index.html" class="back-link">返回工具列表</a>
-    </div>
+    </footer>
   </div>
 
   <script>
     let currentDate = new Date();
     let selectedDateStr = null;
 
-    const weekHeaders = ['一', '二', '三', '四', '五', '六', '日'];
     const weekdaysFull = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
     function isSameDay(a, b) {
@@ -439,13 +290,132 @@
       return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
     }
 
+    // ===== 顶部：时钟与今天的日期 =====
+    function renderClock() {
+      const d = new Date();
+      document.getElementById('hh').textContent = pad(d.getHours());
+      document.getElementById('mm').textContent = pad(d.getMinutes());
+      document.getElementById('ss').textContent = pad(d.getSeconds());
+    }
+
+    function tickClock() {
+      renderClock();
+      const delay = 1000 - (Date.now() % 1000);
+      setTimeout(tickClock, delay);
+    }
+
+    function renderHero() {
+      const today = new Date();
+      document.getElementById('dateLine').innerHTML =
+        today.getFullYear() + '年' + (today.getMonth() + 1) + '月' + today.getDate() + '日 <em>' + weekdaysFull[today.getDay()] + '</em>';
+      document.getElementById('lunarLine').textContent =
+        getLunarYearName(today) + ' · ' + getLunarMonthDayText(today);
+      renderTags(today);
+    }
+
+    // 节日倒计时标签
+    function renderTags(today) {
+      const tags = document.getElementById('tags');
+      const todayFest = getFestival(today);
+      let html = '';
+      if (todayFest) {
+        html += '<span class="tag gold">今天是' + todayFest + '</span>';
+      }
+      const next = findNextFestival(today);
+      if (next) {
+        html += '<span class="tag">距' + next.name + ' ' + next.days + ' 天</span>';
+      }
+      tags.innerHTML = html;
+    }
+
+    // 从明天起找最近的节日（公历或农历）
+    function findNextFestival(from) {
+      const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+      for (let i = 1; i <= 400; i++) {
+        d.setDate(d.getDate() + 1);
+        const name = getFestival(d);
+        if (name) return { name: name, days: i };
+      }
+      return null;
+    }
+
+    // ===== 节气与节日 =====
+    const TERM_NAMES = ['小寒', '大寒', '立春', '雨水', '惊蛰', '春分', '清明', '谷雨', '立夏', '小满', '芒种', '夏至',
+      '小暑', '大暑', '立秋', '处暑', '白露', '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至'];
+    // 21 世纪（2000–2099）节气日期计算系数
+    const TERM_C = [5.4055, 20.12, 3.87, 18.73, 5.63, 20.646, 4.81, 20.1, 5.52, 21.04, 5.678, 21.37,
+      7.108, 22.83, 7.5, 23.13, 7.646, 23.042, 8.318, 23.438, 7.438, 22.36, 7.18, 21.94];
+
+    const SOLAR_FESTIVALS = {
+      '1-1': '元旦节', '2-14': '情人节', '3-8': '妇女节', '3-12': '植树节', '4-1': '愚人节',
+      '5-1': '劳动节', '6-1': '儿童节', '9-10': '教师节', '10-1': '国庆节', '12-24': '平安夜', '12-25': '圣诞节'
+    };
+    const LUNAR_FESTIVALS = {
+      '1-1': '春节', '1-15': '元宵节', '2-2': '龙抬头', '5-5': '端午节', '7-7': '七夕节',
+      '8-15': '中秋节', '9-9': '重阳节', '12-8': '腊八节'
+    };
+
+    // 某年 24 个节气的日期，返回 { 'YYYY-MM-DD': 节气名 }
+    function getSolarTerms(year) {
+      if (year < 2000 || year > 2099) return {};
+      const map = {};
+      const yy = year % 100;
+      for (let n = 0; n < 24; n++) {
+        let day = Math.floor(yy * 0.2422 + TERM_C[n]);
+        day -= Math.floor(n < 4 ? (yy - 1) / 4 : yy / 4);
+        const date = new Date(year, Math.floor(n / 2), day);
+        map[formatDate(date)] = TERM_NAMES[n];
+      }
+      return map;
+    }
+
+    const termCache = {};
+    function solarTermOf(date) {
+      const year = date.getFullYear();
+      if (!termCache[year]) termCache[year] = getSolarTerms(year);
+      return termCache[year][formatDate(date)] || '';
+    }
+
+    // 某天的节日名（公历、农历、除夕），没有则返回空字符串
+    function getFestival(date) {
+      const solar = SOLAR_FESTIVALS[(date.getMonth() + 1) + '-' + date.getDate()];
+      if (solar) return solar;
+
+      const lunar = getLunarMonthDay(date);
+      if (!lunar || lunar.leap) return '';
+      const name = LUNAR_FESTIVALS[lunar.month + '-' + lunar.day];
+      if (name) return name;
+
+      // 除夕：腊月最后一天（次日是正月初一）
+      if (lunar.month === 12) {
+        const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+        const nextLunar = getLunarMonthDay(next);
+        if (nextLunar && !nextLunar.leap && nextLunar.month === 1 && nextLunar.day === 1) return '除夕';
+      }
+      return '';
+    }
+
+    // 日历格子的副标题：节日 > 节气 > 农历日（初一显示月份名）
+    function getDayLabel(date) {
+      const fest = getFestival(date);
+      if (fest) return { text: fest, special: true };
+      const term = solarTermOf(date);
+      if (term) return { text: term, special: true };
+      const lunar = getLunarMonthDay(date);
+      if (lunar && lunar.day === 1) return { text: getLunarMonthName(date), special: false };
+      return { text: getLunarDayName(date), special: false };
+    }
+
+    // ===== 月历 =====
     function renderCalendar() {
       const year = currentDate.getFullYear();
       const month = currentDate.getMonth();
       const today = new Date();
 
-      document.getElementById('monthTitle').textContent =
-        year + '年 ' + (month + 1) + '月';
+      document.getElementById('mBig').textContent = month + 1;
+      document.getElementById('yYear').textContent = year + '年';
+      document.getElementById('ganZhi').textContent = getLunarYearName(new Date(year, 5, 1));
+      renderCalNote(year, month);
 
       const firstDay = new Date(year, month, 1);
       // 周一为第一列：把 getDay() (0=周日..6=周六) 映射到 周一起始 (0=周一..6=周日)
@@ -453,91 +423,49 @@
       if (firstDayIdx < 0) firstDayIdx = 6;
 
       const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const daysInPrevMonth = new Date(year, month, 0).getDate();
 
-      const tbody = document.getElementById('calendarBody');
-      tbody.innerHTML = '';
+      // 需要显示的格子：前补上个月、本月、后补下个月，凑成整周
+      const lead = firstDayIdx;
+      const total = Math.ceil((lead + daysInMonth) / 7) * 7;
 
-      let day = 1;
-      let nextMonthDay = 1;
-      let cellCount = 0;
-      const totalCells = 42; // 6 行 x 7 列
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
 
-      for (let row = 0; row < 6; row++) {
-        const tr = document.createElement('tr');
-        let rowHasDay = false;
+      for (let i = 0; i < total; i++) {
+        const cellDate = new Date(year, month, 1 - lead + i);
+        const out = cellDate.getMonth() !== month;
+        const cell = document.createElement('div');
+        cell.className = 'cell' + (out ? ' out' : '');
+        cell.dataset.ts = cellDate.getTime();
 
-        for (let col = 0; col < 7; col++) {
-          const td = document.createElement('td');
-          const cell = document.createElement('div');
-          cell.className = 'day-cell';
+        if (cellDate.getDay() === 0 || cellDate.getDay() === 6) cell.classList.add('we');
 
-          let cellDate;
-          let displayDay;
-          let isOtherMonth = false;
+        const label = getDayLabel(cellDate);
+        if (label.special) cell.classList.add('fest');
+        if (isSameDay(cellDate, today)) cell.classList.add('today');
+        if (selectedDateStr && formatDate(cellDate) === selectedDateStr) cell.classList.add('sel');
 
-          if (cellCount < firstDayIdx) {
-            // 上个月剩余日期
-            displayDay = daysInPrevMonth - (firstDayIdx - 1 - cellCount);
-            cellDate = new Date(year, month - 1, displayDay);
-            isOtherMonth = true;
-          } else if (day <= daysInMonth) {
-            displayDay = day;
-            cellDate = new Date(year, month, displayDay);
-            day++;
-            rowHasDay = true;
-          } else {
-            displayDay = nextMonthDay;
-            cellDate = new Date(year, month + 1, displayDay);
-            nextMonthDay++;
-            isOtherMonth = true;
-          }
+        cell.innerHTML = '<span class="d">' + cellDate.getDate() + '</span><span class="l">' + label.text + '</span>';
+        cell.addEventListener('click', function () {
+          selectDate(cellDate);
+        });
+        grid.appendChild(cell);
+      }
+    }
 
-          // 周末高亮：周日起始时 col=6 为周日，col=5 为周六
-          const jsDay = cellDate.getDay();
-          if (jsDay === 0 || jsDay === 6) {
-            cell.classList.add('weekend');
-          }
-
-          if (isOtherMonth) {
-            cell.classList.add('other-month');
-          }
-
-          if (isSameDay(cellDate, today)) {
-            cell.classList.add('today');
-          }
-
-          if (selectedDateStr && formatDate(cellDate) === selectedDateStr) {
-            cell.classList.add('selected');
-          }
-
-          const dayLabel = document.createElement('div');
-          dayLabel.textContent = displayDay;
-          cell.appendChild(dayLabel);
-
-          // 农历日（不含月份）
-          const lunarLabel = document.createElement('div');
-          lunarLabel.className = 'lunar';
-          lunarLabel.textContent = getLunarDayName(cellDate);
-          cell.appendChild(lunarLabel);
-
-          const dateStr = formatDate(cellDate);
-          cell.addEventListener('click', function () {
-            selectDate(cellDate);
-          });
-
-          td.appendChild(cell);
-          tr.appendChild(td);
-          cellCount++;
-        }
-
-        tbody.appendChild(tr);
-
-        // 如果本月不需要第6行（即没有跨入下个月），停止
-        if (!rowHasDay && nextMonthDay > 7) {
-          // 第6行全是下月日期，可以选择隐藏，这里保留以保证布局一致
+    function renderCalNote(year, month) {
+      const monthStart = new Date(year, month, 1);
+      const parts = [];
+      const terms = getSolarTerms(year);
+      for (const key in terms) {
+        const p = key.split('-');
+        if (parseInt(p[1], 10) === month + 1) {
+          parts.push(terms[key] + ' ' + parseInt(p[1], 10) + '/' + parseInt(p[2], 10));
         }
       }
+      const lunarMonth = getLunarMonthName(monthStart);
+      document.getElementById('calNote').textContent =
+        getLunarYearName(monthStart) + ' ' + lunarMonth + ' ｜ 节气 ' + parts.join(' · ');
     }
 
     function selectDate(date) {
@@ -549,15 +477,21 @@
       }
       renderCalendar();
 
-      const infoBox = document.getElementById('infoBox');
-      document.getElementById('selectedDate').textContent =
-        selectedDateStr + ' (' + weekdaysFull[date.getDay()] + ')';
-      document.getElementById('lunarDate').textContent = getLunarLabel(date);
-      infoBox.classList.add('show');
+      const isToday = isSameDay(date, new Date());
+      const fest = getFestival(date) || solarTermOf(date);
+      let html = '<b>' + (date.getMonth() + 1) + '月' + date.getDate() + '日</b>' +
+        '<i class="dot"></i>' + weekdaysFull[date.getDay()] +
+        '<i class="dot"></i>农历' + getLunarMonthDayText(date);
+      if (fest) html += '<i class="dot"></i><b class="gold">' + fest + '</b>';
+      if (isToday) html += '<i class="dot"></i>今天';
+      document.getElementById('detail').innerHTML = html;
+
+      setBackgroundForDate(selectedDateStr, isToday);
     }
 
     function changeMonth(delta) {
       currentDate.setMonth(currentDate.getMonth() + delta);
+      closePicker();
       renderCalendar();
     }
 
@@ -572,22 +506,19 @@
     const PICKER_YEAR_MAX = 2100;
 
     function togglePicker() {
-      const panel = document.getElementById('pickerPanel');
-      if (panel.classList.contains('show')) {
-        closePicker();
-      } else {
-        openPicker();
-      }
+      const picker = document.getElementById('picker');
+      if (picker.classList.contains('show')) closePicker();
+      else openPicker();
     }
 
     function openPicker() {
       pickerYear = currentDate.getFullYear();
       renderPicker();
-      document.getElementById('pickerPanel').classList.add('show');
+      document.getElementById('picker').classList.add('show');
     }
 
     function closePicker() {
-      document.getElementById('pickerPanel').classList.remove('show');
+      document.getElementById('picker').classList.remove('show');
     }
 
     function changePickerYear(delta) {
@@ -598,49 +529,279 @@
     }
 
     function renderPicker() {
-      document.getElementById('pickerYear').textContent = pickerYear + '年';
-      const container = document.getElementById('pickerMonths');
-      container.innerHTML = '';
-      const curYear = currentDate.getFullYear();
-      const curMonth = currentDate.getMonth() + 1;
+      document.getElementById('pYear').textContent = pickerYear + '年';
+      const box = document.getElementById('pMonths');
+      box.innerHTML = '';
       for (let m = 1; m <= 12; m++) {
         const btn = document.createElement('button');
-        btn.className = 'picker-month-btn';
+        btn.className = 'pmonth' + (pickerYear === currentDate.getFullYear() && m === currentDate.getMonth() + 1 ? ' active' : '');
         btn.textContent = m + '月';
-        if (pickerYear === curYear && m === curMonth) {
-          btn.classList.add('active');
-        }
         btn.addEventListener('click', function () {
           currentDate = new Date(pickerYear, m - 1, 1);
           renderCalendar();
           closePicker();
         });
-        container.appendChild(btn);
+        box.appendChild(btn);
       }
     }
 
-    // 点击面板和标题以外区域时关闭选择面板
+    // 点击面板以外区域时关闭
     document.addEventListener('click', function (e) {
-      const panel = document.getElementById('pickerPanel');
-      const title = document.getElementById('monthTitle');
-      if (!panel || !panel.classList.contains('show')) return;
-      if (!panel.contains(e.target) && e.target !== title) {
-        closePicker();
-      }
+      const picker = document.getElementById('picker');
+      if (!picker.classList.contains('show')) return;
+      if (picker.contains(e.target) || e.target.closest('#monTitle') || e.target.closest('#yBlock')) return;
+      closePicker();
     });
+
+    // ===== 必应每日一图背景 =====
+    // 必应官方接口不开放跨域，今天的图片按以下顺序获取：
+    // 1. 同目录的 bing-daily.json（由 GitHub Actions 每天从必应官方接口抓取，同源加载）
+    // 2. 本地缓存缺失或不是当天时，请求 bing.biturl.top（支持跨域的第三方接口）
+    // 3. 接口也不可用时，仍使用旧缓存；连缓存都没有则保留渐变背景
+    // 历史图片来自同目录的 bing-archive.json（按日期累积），在第一次用到时才加载。
+    const BING_API = 'https://bing.biturl.top/';
+    const BING_DAILY = './bing-daily.json';
+    const BING_ARCHIVE = './bing-archive.json';
+    const BING_API_TIMEOUT = 6000;
+    const BING_FILE_TIMEOUT = 4000;
+
+    let latestBing = null;      // 今天的图片
+    let currentBing = null;     // 当前显示的图片
+    let bgArchive = null;       // 历史图片列表，null 表示尚未加载
+    let bgArchivePromise = null;
+    let bgToken = 0;
+    let bgCursor = -1;          // 当前位置：-1 表示“最新一张”，否则为归档列表的下标
+    let bgLayers = [document.getElementById('ly0'), document.getElementById('ly1')];
+    let bgActiveLayer = 1;
+
+    function fetchBingJson(url, timeout) {
+      return new Promise(function (resolve, reject) {
+        const controller = new AbortController();
+        const timer = setTimeout(function () {
+          controller.abort();
+          reject(new Error('timeout'));
+        }, timeout);
+        fetch(url, { cache: 'no-store', signal: controller.signal })
+          .then(function (res) {
+            if (!res.ok) throw new Error('http ' + res.status);
+            return res.json();
+          })
+          .then(function (data) {
+            clearTimeout(timer);
+            resolve(data);
+          })
+          .catch(function (err) {
+            clearTimeout(timer);
+            reject(err);
+          });
+      });
+    }
+
+    // 必应每日图按北京时间切换，返回北京时间当天的 YYYY-MM-DD
+    function getBingDate() {
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Asia/Shanghai',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(new Date());
+        const get = function (type) {
+          const p = parts.filter(function (x) { return x.type === type; })[0];
+          return p ? p.value : '';
+        };
+        return get('year') + '-' + get('month') + '-' + get('day');
+      } catch (e) {
+        const d = new Date();
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      }
+    }
+
+    function hasBingImage(data) {
+      return !!(data && data.url);
+    }
+
+    // 两层背景交叉淡入：新图淡入的同时旧图淡出
+    function applyBackground(url) {
+      const nextLayer = bgActiveLayer === 0 ? 1 : 0;
+      const prevLayer = bgLayers[bgActiveLayer];
+      const showLayer = bgLayers[nextLayer];
+      showLayer.style.zIndex = 2;
+      prevLayer.style.zIndex = 1;
+      showLayer.style.backgroundImage = 'url("' + url + '")';
+      showLayer.classList.add('on');
+      prevLayer.classList.remove('on');
+      bgActiveLayer = nextLayer;
+    }
+
+    // 必应的版权说明形如“跨年夜午夜的大本钟，伦敦，英格兰 (© oversnap/Getty Images)”，拆成文字和版权两部分
+    function splitCopyright(text) {
+      const m = /^(.*?)\s*\((©[^)]*)\)\s*$/.exec(text || '');
+      if (m) return { text: m[1], credit: m[2] };
+      return { text: text || '', credit: '' };
+    }
+
+    function updateSource() {
+      const info = splitCopyright(currentBing.copyright);
+      document.getElementById('srcT').textContent = info.text || currentBing.title || '';
+      const parts = ['必应每日壁纸'];
+      if (currentBing.date) parts.push(currentBing.date);
+      if (info.credit) parts.push(info.credit);
+      const srcS = document.getElementById('srcS');
+      srcS.textContent = parts.join(' · ');
+      srcS.href = currentBing.copyright_link || currentBing.copyrightlink || currentBing.url;
+      document.getElementById('src').classList.remove('hide');
+
+      const dl = document.getElementById('dl');
+      dl.href = currentBing.uhd || currentBing.url;
+      dl.textContent = currentBing.uhd ? '原图 4K ↗' : '原图 ↗';
+      dl.classList.remove('hide');
+    }
+
+    // 显示指定图片：先预加载，加载完成后再淡入
+    function showBing(entry) {
+      if (!hasBingImage(entry)) return;
+      if (currentBing && currentBing.url === entry.url) {
+        currentBing = entry;
+        updateSource();
+        return;
+      }
+      const token = ++bgToken;
+      const url = entry.url;
+      const img = new Image();
+      img.onload = function () {
+        if (token !== bgToken) return;
+        currentBing = entry;
+        applyBackground(url);
+        updateSource();
+      };
+      img.src = url;
+    }
+
+    // 历史图片只在第一次用到时加载；失败时返回空列表，下次再重试
+    function ensureArchive() {
+      if (bgArchive) return Promise.resolve(bgArchive);
+      if (!bgArchivePromise) {
+        bgArchivePromise = fetchBingJson(BING_ARCHIVE, BING_FILE_TIMEOUT)
+          .then(function (list) {
+            bgArchive = Array.isArray(list) ? list.filter(hasBingImage) : [];
+            return bgArchive;
+          })
+          .catch(function () {
+            bgArchivePromise = null;
+            return [];
+          });
+      }
+      return bgArchivePromise;
+    }
+
+    // 切换到上一张 / 下一张，到尽头后循环。
+    // 位置在点击时立即更新，所以连续快速点击时每一下都算一步，不会跳步。
+    function stepBackground(dir) {
+      ensureArchive().then(function (list) {
+        if (!list.length) return;
+        // 当前不在归档中（最新一张）时视为排在末尾
+        const atEnd = bgCursor < 0 || bgCursor >= list.length;
+        let idx;
+        if (atEnd) {
+          idx = dir > 0 ? 0 : list.length - 1;
+        } else {
+          idx = (bgCursor + dir + list.length) % list.length;
+        }
+        bgCursor = idx;
+        showBing(list[idx]);
+      });
+    }
+
+    // 点击日历日期时同步背景：有当天的图片就用，没有则用今天的图片
+    function setBackgroundForDate(dateStr, isToday) {
+      if (isToday || !latestBing) {
+        bgCursor = -1;
+        showBing(latestBing);
+        return;
+      }
+      ensureArchive().then(function (list) {
+        const idx = list.findIndex(function (e) { return e.date === dateStr; });
+        if (idx === -1) {
+          bgCursor = -1;
+          showBing(latestBing);
+        } else {
+          bgCursor = idx;
+          showBing(list[idx]);
+        }
+      });
+    }
+
+    // 第三方接口返回的字段名不同（end_date 形如 20261231），统一成本地文件的格式，补上 YYYY-MM-DD 的 date
+    function normalizeBing(data) {
+      if (!hasBingImage(data)) return data;
+      const raw = data.date || data.end_date || '';
+      if (/^\d{8}$/.test(raw)) {
+        data.date = raw.slice(0, 4) + '-' + raw.slice(4, 6) + '-' + raw.slice(6, 8);
+      }
+      return data;
+    }
+
+    function loadBingBackground() {
+      fetchBingJson(BING_DAILY, BING_FILE_TIMEOUT)
+        .catch(function () {
+          return null;
+        })
+        .then(function (cached) {
+          const cacheIsFresh = hasBingImage(cached) && cached.date === getBingDate();
+          if (cacheIsFresh) return cached;
+          return fetchBingJson(BING_API, BING_API_TIMEOUT)
+            .then(normalizeBing)
+            .catch(function () {
+              return hasBingImage(cached) ? cached : null;
+            });
+        })
+        .then(function (data) {
+          latestBing = data || null;
+          showBing(latestBing);
+        })
+        .catch(function () {
+          // 缓存与接口均不可用：使用渐变背景
+        });
+    }
+
+    // ===== 农历 =====
+    function lunarFormat(date, options) {
+      return new Intl.DateTimeFormat('zh-CN-u-ca-chinese', options).format(date);
+    }
+
+    // 浏览器输出的农历月名：多数是数字名（如“十一月”），一月和十二月是传统名（正月、腊月）
+    const LUNAR_MONTH_NUM = {
+      '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10, '十一': 11, '十二': 12,
+      '正': 1, '冬': 11, '腊': 12
+    };
+    const lunarCache = {};
+
+    // 农历月日，返回 { month: 1..12, day: 1..30, leap: 是否闰月 }
+    function getLunarMonthDay(date) {
+      const key = formatDate(date);
+      if (lunarCache[key]) return lunarCache[key];
+      let result = null;
+      try {
+        // 形如“十一月23日”“腊月2日”或“闰六月1日”
+        const m = /^([一二三四五六七八九十闰正冬腊]+)月(\d+)日$/.exec(lunarFormat(date, { month: 'long', day: 'numeric' }));
+        if (m) {
+          const leap = m[1].indexOf('闰') === 0;
+          const base = leap ? m[1].slice(1) : m[1];
+          result = { month: LUNAR_MONTH_NUM[base] || 0, day: parseInt(m[2], 10), leap: leap };
+        }
+      } catch (e) {
+        result = null;
+      }
+      lunarCache[key] = result;
+      return result;
+    }
 
     // 农历日名（如 初一、十五、廿一），不含月份
     function getLunarDayName(date) {
-      try {
-        const dayStr = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
-          day: 'numeric'
-        }).format(date);
-        const day = parseInt(dayStr, 10);
-        if (isNaN(day)) return dayStr;
-        return lunarDayToName(day);
-      } catch (e) {
-        return '';
-      }
+      const lunar = getLunarMonthDay(date);
+      if (!lunar || !lunar.day) return '';
+      return lunarDayToName(lunar.day);
     }
 
     // 将农历日数字转为传统中文名
@@ -654,26 +815,67 @@
       return '三十';
     }
 
-    // 农历日期显示（去掉数字年份，农历日用中文，如 丙午年五月十一）
-    function getLunarLabel(date) {
+    // 农历月份的传统叫法（如 冬月、腊月、正月）
+    function getLunarMonthName(date) {
+      const lunar = getLunarMonthDay(date);
+      if (!lunar || !lunar.month) return '';
+      const traditional = ['', '正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '腊月'];
+      return (lunar.leap ? '闰' : '') + traditional[lunar.month];
+    }
+
+    // 农历月日，如 冬月廿三
+    function getLunarMonthDayText(date) {
+      return getLunarMonthName(date) + getLunarDayName(date);
+    }
+
+    // 农历干支年名，如 丙午年
+    function getLunarYearName(date) {
       try {
-        // 年+月（去掉开头的数字年份，保留丙午年等干支年名）
-        const ym = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
-          year: 'numeric',
-          month: 'long'
-        }).format(date).replace(/^\d+年?/, '').trim();
-        // 农历日（中文，如 十一、廿一、初一）
-        const dayName = getLunarDayName(date);
-        return ym + dayName;
+        return lunarFormat(date, { year: 'numeric' }).replace(/^\d+年?/, '').trim();
       } catch (e) {
         return '';
       }
     }
 
-    // 初始化：渲染日历并默认选中今天，显示今天的农历
+    // ===== 全屏 =====
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        const el = document.documentElement;
+        if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    }
+
+    // ===== 初始化 =====
+    document.getElementById('btnFull').addEventListener('click', toggleFullscreen);
+    document.getElementById('btnPrevM').addEventListener('click', function () { changeMonth(-1); });
+    document.getElementById('btnNextM').addEventListener('click', function () { changeMonth(1); });
+    document.getElementById('btnToday').addEventListener('click', goToday);
+    document.getElementById('btnPrevW').addEventListener('click', function () { stepBackground(-1); });
+    document.getElementById('btnNextW').addEventListener('click', function () { stepBackground(1); });
+    document.getElementById('monTitle').addEventListener('click', togglePicker);
+    document.getElementById('yBlock').addEventListener('click', togglePicker);
+    document.getElementById('pPrevY').addEventListener('click', function () { changePickerYear(-1); });
+    document.getElementById('pNextY').addEventListener('click', function () { changePickerYear(1); });
+
+    // 快捷键：← → 换月，↑ ↓ 换壁纸，T 回到今天
+    document.addEventListener('keydown', function (e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      switch (e.key) {
+        case 'ArrowLeft': changeMonth(-1); e.preventDefault(); break;
+        case 'ArrowRight': changeMonth(1); e.preventDefault(); break;
+        case 'ArrowUp': stepBackground(-1); e.preventDefault(); break;
+        case 'ArrowDown': stepBackground(1); e.preventDefault(); break;
+        case 't': case 'T': goToday(); break;
+      }
+    });
+
     window.onload = function () {
-      const today = new Date();
-      selectDate(today);
+      tickClock();
+      renderHero();
+      selectDate(new Date());
+      loadBingBackground();
     };
   </script>
 </body>

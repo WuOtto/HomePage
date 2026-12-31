@@ -1,0 +1,100 @@
+name: Update Bing Daily Image
+
+# 每天 UTC 16:30（北京时间 00:30）运行。必应每日图在北京时间 0 点切换，
+# 留出半小时余量，避免过早抓取仍拿到前一天的图片。
+#
+# 输出两个文件：
+# - tool/bing-daily.json   只保存最新一张，供日历页快速读取
+# - tool/bing-archive.json 按日期累积全部历史图片，供回顾/切换使用
+on:
+  schedule:
+    - cron: '30 16 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bing-daily
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch Bing daily image info
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          # 必应接口最多返回最近 8 天（idx=0 为当天），顺带补齐任务漏跑的日期
+          API = 'https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN'
+          DAILY = 'tool/bing-daily.json'
+          ARCHIVE = 'tool/bing-archive.json'
+
+          req = urllib.request.Request(API, headers={'User-Agent': 'Mozilla/5.0'})
+          with urllib.request.urlopen(req, timeout=20) as res:
+              images = json.load(res).get('images') or []
+
+          if not images:
+              raise SystemExit('Bing API returned no images')
+
+          def to_entry(img):
+              base = img.get('urlbase', '')
+              end = img.get('enddate', '')
+              date = '-'.join([end[:4], end[4:6], end[6:8]]) if len(end) == 8 else end
+              return {
+                  'date': date,
+                  'title': img.get('title', ''),
+                  'url': 'https://cn.bing.com' + img.get('url', ''),
+                  'urlbase': 'https://cn.bing.com' + base,
+                  'uhd': 'https://cn.bing.com' + base + '_UHD.jpg' if base else '',
+                  'copyright': img.get('copyright', ''),
+                  'copyrightlink': img.get('copyrightlink', ''),
+              }
+
+          fetched = [to_entry(img) for img in images if img.get('enddate')]
+          if not fetched:
+              raise SystemExit('Bing API returned no dated images')
+
+          # 读取现有归档，按日期合并（同一天以本次抓取为准），再按日期升序排列
+          archive = {}
+          if os.path.exists(ARCHIVE):
+              with open(ARCHIVE, encoding='utf-8') as f:
+                  for item in json.load(f):
+                      if isinstance(item, dict) and item.get('date'):
+                          archive[item['date']] = item
+
+          for entry in fetched:
+              archive[entry['date']] = entry
+
+          entries = [archive[d] for d in sorted(archive)]
+
+          with open(DAILY, 'w', encoding='utf-8') as f:
+              json.dump(fetched[0], f, ensure_ascii=False, indent=2)
+              f.write('\n')
+
+          with open(ARCHIVE, 'w', encoding='utf-8') as f:
+              json.dump(entries, f, ensure_ascii=False, indent=2)
+              f.write('\n')
+
+          print('daily:', fetched[0]['date'], fetched[0]['title'])
+          print('archive:', len(entries), 'entries,', entries[0]['date'], '->', entries[-1]['date'])
+          PY
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- tool/bing-daily.json tool/bing-archive.json; then
+            echo "No changes, skip commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tool/bing-daily.json tool/bing-archive.json
+          git commit -m "chore: update Bing daily image [skip ci]"
+          git push
