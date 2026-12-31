@@ -4,491 +4,1465 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>大小周日历</title>
+  <title>排班日历 · 大小周 / 轮班倒班</title>
   <style>
     :root {
-      --bg-color: #ffffff;
-      --text-color: #333333;
-      --text-secondary: #666666;
-      --card-bg: #f9f9f9;
-      --card-border: #dddddd;
-      --button-bg: #28a745;
-      --button-hover: #218838;
-      --shadow: rgba(0, 0, 0, 0.1);
-      --today-bg: #28a745;
-      --rest-bg: #28a745;
-      --rest-color: #ffffff;
-      --work-bg: #e67e22;
-      --work-color: #ffffff;
-      --cell-hover-bg: #e8f5e9;
-      --cell-hover-border: #c3e6cb;
+      --bg-color: #f4f6f5;
+      --text-color: #1f2a26;
+      --text-secondary: #687671;
+      --card-bg: #ffffff;
+      --card-soft: #f7f9f8;
+      --card-border: #e2e8e5;
+      --shadow: rgba(20, 40, 30, 0.07);
+      --primary: #28a745;
+      --primary-hover: #218838;
+      --primary-soft: #e8f5e9;
       --input-bg: #ffffff;
-      --input-border: #dddddd;
+      --input-border: #d7dfdb;
+      --cell-other-bg: #f8faf9;
+      --today-ring: #167c31;
+      --modal-bg: #ffffff;
+      --danger: #e05353;
+      --hol-red: #c0392b;
+      --hol-red-bg: #fdecec;
+      --hol-amber: #b45309;
+      --hol-amber-bg: #fef3e2;
     }
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg-color: #1a1a1a;
-        --text-color: #ffffff;
-        --text-secondary: #cccccc;
-        --card-bg: #2d2d2d;
-        --card-border: #555555;
-        --button-bg: #28a745;
-        --button-hover: #34ce57;
-        --shadow: rgba(0, 0, 0, 0.3);
-        --today-bg: #28a745;
-        --rest-bg: #1e7a34;
-        --rest-color: #ffffff;
-        --work-bg: #b9651a;
-        --work-color: #ffffff;
-        --cell-hover-bg: #1e4620;
-        --cell-hover-border: #2d5f2e;
-        --input-bg: #3a3a3a;
-        --input-border: #555555;
+        --bg-color: #141817;
+        --text-color: #edf2ef;
+        --text-secondary: #9eaca6;
+        --card-bg: #202624;
+        --card-soft: #272e2b;
+        --card-border: #38433e;
+        --shadow: rgba(0, 0, 0, 0.35);
+        --primary: #2fbf5b;
+        --primary-hover: #3ad06b;
+        --primary-soft: #1b3a27;
+        --input-bg: #2b332f;
+        --input-border: #46524c;
+        --cell-other-bg: #1a201e;
+        --today-ring: #7ef0a0;
+        --modal-bg: #242b28;
+        --danger: #f07171;
+        --hol-red: #ff9a9a;
+        --hol-red-bg: #4a2424;
+        --hol-amber: #fcd34d;
+        --hol-amber-bg: #4b3618;
       }
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
       margin: 0;
-      padding: 20px;
+      padding: 24px 18px 40px;
       background-color: var(--bg-color);
       color: var(--text-color);
-      transition: background-color 0.3s ease, color 0.3s ease;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .container {
-      max-width: 900px;
-      margin: 0 auto;
+    .container { max-width: 960px; margin: 0 auto; }
+
+    .page-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
     }
 
-    h1 {
-      text-align: center;
-      font-size: 2.5em;
-      color: var(--text-color);
-      margin-bottom: 10px;
+    .app-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #2fbf5b, #1b8f41);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(40, 167, 69, 0.28);
+    }
+
+    .page-head h1 {
+      font-size: 1.75em;
+      margin: 0 0 3px;
+      letter-spacing: -0.02em;
     }
 
     .subtitle {
-      text-align: center;
+      margin: 0;
+      font-size: 0.9em;
       color: var(--text-secondary);
-      margin-bottom: 25px;
-      font-size: 0.95em;
     }
 
-    .settings-card {
+    .card {
       background: var(--card-bg);
       border: 1px solid var(--card-border);
-      border-radius: 8px;
-      padding: 16px 20px;
-      margin: 0 auto 20px;
-      box-shadow: 0 2px 4px var(--shadow);
-      max-width: 620px;
-      transition: background-color 0.3s ease, border-color 0.3s ease;
+      border-radius: 14px;
+      box-shadow: 0 2px 10px var(--shadow);
+      margin-bottom: 16px;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
     }
 
-    .settings-row {
+    button, input, textarea, select {
+      font-family: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    /* 今日概览 */
+    .today-card { padding: 16px 18px; }
+
+    .today-card-head {
       display: flex;
-      gap: 12px;
       align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
       flex-wrap: wrap;
     }
 
-    .settings-row label.field-label {
-      color: var(--text-secondary);
-      font-size: 0.9em;
-    }
-
-    .settings-row input[type="date"] {
-      padding: 7px 10px;
+    .section-title {
       font-size: 0.95em;
-      border: 1px solid var(--input-border);
-      border-radius: 4px;
-      background-color: var(--input-bg);
-      color: var(--text-color);
-      transition: border-color 0.2s ease;
-    }
-
-    .settings-row input[type="date"]:focus {
-      outline: none;
-      border-color: var(--button-bg);
-    }
-
-    .radio-group {
-      display: flex;
-      gap: 14px;
-    }
-
-    .radio-group label {
+      font-weight: 700;
+      margin: 0;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      cursor: pointer;
-      font-size: 0.95em;
-      color: var(--text-color);
+      gap: 7px;
     }
 
-    .legend {
-      display: flex;
-      gap: 16px;
-      justify-content: center;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-      font-size: 0.82em;
+    .section-title .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    .today-date {
+      font-size: 0.85em;
       color: var(--text-secondary);
     }
 
-    .legend-item {
+    .today-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .today-item {
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: var(--card-soft);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .today-badge {
+      min-width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .today-badge .big { font-size: 1.3em; line-height: 1.1; }
+    .today-badge .small { font-size: 0.65em; opacity: 0.9; margin-top: 2px; }
+
+    .today-meta { min-width: 0; }
+    .today-name { font-size: 0.82em; color: var(--text-secondary); margin-bottom: 3px; }
+    .today-shift { font-size: 1.12em; font-weight: 700; }
+    .today-sub { font-size: 0.78em; color: var(--text-secondary); margin-top: 4px; line-height: 1.45; }
+
+    .countdown-line {
+      margin-top: 12px;
+      font-size: 0.83em;
+      color: var(--text-secondary);
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .countdown-line strong { color: var(--text-color); }
+
+    /* 工具栏 */
+    .toolbar {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .cal-tabs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .cal-tab {
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--card-border);
+      background: var(--card-soft);
+      color: var(--text-color);
+      font-size: 0.88em;
+      font-weight: 600;
+      transition: all 0.15s ease;
     }
 
-    .legend-dot {
-      width: 14px;
-      height: 14px;
-      border-radius: 3px;
-      display: inline-block;
+    .cal-tab:hover { border-color: var(--primary); }
+    .cal-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .cal-tab .tab-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+    .add-cal-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px dashed var(--card-border);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 1.15em;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    .legend-dot.rest {
-      background: var(--rest-bg);
+    .add-cal-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .toolbar-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+
+    .btn {
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--card-border);
+      background: var(--card-soft);
+      color: var(--text-color);
+      font-size: 0.84em;
+      font-weight: 600;
+      transition: all 0.15s ease;
+      white-space: nowrap;
     }
 
-    .legend-dot.work {
-      background: var(--work-bg);
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn.primary:hover { background: var(--primary-hover); color: #fff; }
+    .btn.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+    .btn.danger { color: var(--danger); }
+    .btn.danger:hover { border-color: var(--danger); background: transparent; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* 设置面板 */
+    .settings-panel { padding: 18px 20px; }
+    .settings-panel[hidden] { display: none; }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 18px 22px;
     }
 
-    .calendar-card {
+    .panel-block { min-width: 0; }
+    .panel-block h3 {
+      font-size: 0.92em;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hint { font-size: 0.78em; font-weight: 400; color: var(--text-secondary); }
+
+    .template-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+
+    .chip {
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--card-border);
+      background: var(--card-soft);
+      color: var(--text-color);
+      font-size: 0.82em;
+      font-weight: 600;
+    }
+
+    .chip:hover { border-color: var(--primary); }
+    .chip.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.86em;
+      color: var(--text-secondary);
+    }
+
+    .field-row + .field-row { margin-top: 9px; }
+
+    input[type="date"], input[type="time"], input[type="text"], input[type="number"], select, textarea {
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      border-radius: 6px;
+      color: var(--text-color);
+      padding: 6px 8px;
+      font-size: 0.9em;
+    }
+
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+    input[type="color"] { width: 30px; height: 30px; padding: 2px; border: 1px solid var(--input-border); border-radius: 6px; background: var(--input-bg); cursor: pointer; }
+
+    .radio-group { display: inline-flex; gap: 12px; align-items: center; }
+    .radio-group label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--text-color); }
+    .field-row input[type="number"] { width: 62px; }
+
+    .cycle-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 9px;
+    }
+
+    .cycle-cell {
+      position: relative;
+      width: 42px;
+      height: 46px;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .cycle-cell:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    .cycle-cell .idx { font-size: 0.62em; opacity: 0.78; line-height: 1; }
+    .cycle-cell .txt { font-size: 0.95em; line-height: 1.2; }
+    .cycle-cell .rm {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: none;
       background: var(--card-bg);
+      color: var(--text-secondary);
+      font-size: 10px;
+      line-height: 15px;
+      text-align: center;
+      padding: 0;
+      box-shadow: 0 1px 3px var(--shadow);
+      opacity: 0;
+    }
+    .cycle-cell:hover .rm { opacity: 1; }
+
+    .shift-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 9px; }
+
+    .shift-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 7px 8px;
       border: 1px solid var(--card-border);
       border-radius: 8px;
-      padding: 25px;
-      box-shadow: 0 2px 4px var(--shadow);
-      transition: background-color 0.3s ease, border-color 0.3s ease;
-      max-width: 620px;
-      margin: 0 auto;
+      background: var(--card-soft);
     }
+
+    .shift-row input[type="text"] { width: 76px; }
+    .shift-row .short-input { width: 44px; text-align: center; }
+    .shift-row input[type="time"] { width: 92px; padding: 5px 5px; font-size: 0.82em; }
+    .shift-row .rest-label { display: inline-flex; align-items: center; gap: 3px; font-size: 0.8em; color: var(--text-secondary); cursor: pointer; }
+    .shift-row .row-del {
+      margin-left: auto;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.9em;
+      padding: 2px 6px;
+    }
+    .shift-row .row-del:hover { color: var(--danger); }
+    .full-span { grid-column: 1 / -1; }
+    .panel-divider { border-top: 1px dashed var(--card-border); padding-top: 14px; }
+
+    /* 月历 */
+    .calendar-card { padding: 20px 22px; }
 
     .calendar-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 16px;
+      gap: 10px;
+      margin-bottom: 12px;
     }
 
-    .nav-btn {
-      padding: 8px 18px;
-      border: none;
-      border-radius: 5px;
-      font-size: 1em;
-      font-weight: 600;
-      cursor: pointer;
-      background-color: var(--button-bg);
-      color: white;
-      transition: background-color 0.2s ease;
+    .month-title { font-size: 1.45em; font-weight: 700; letter-spacing: -0.01em; }
+
+    .sub-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
     }
 
-    .nav-btn:hover {
-      background-color: var(--button-hover);
-    }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.8em; color: var(--text-secondary); align-items: center; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+    .legend-time { opacity: 0.75; }
 
-    .month-title {
-      font-size: 1.6em;
-      font-weight: 600;
-      color: var(--text-color);
-      min-width: 180px;
-      text-align: center;
-    }
-
-    .today-btn {
-      display: block;
-      margin: 0 auto 16px;
-      padding: 6px 16px;
+    .holiday-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px 14px;
+      flex-wrap: wrap;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      border-radius: 9px;
+      background: var(--card-soft);
       border: 1px solid var(--card-border);
-      border-radius: 4px;
-      font-size: 0.85em;
-      cursor: pointer;
-      background: transparent;
-      color: var(--text-secondary);
-      transition: all 0.2s ease;
+      font-size: 0.8em;
     }
+    .holiday-bar[hidden] { display: none; }
+    .hb-seg { display: inline-flex; align-items: center; gap: 5px; color: var(--text-color); }
+    .hb-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+    .hb-dot.holiday { background: var(--danger); }
+    .hb-dot.makeup { background: #f59e0b; }
+    .hb-note { margin-left: auto; color: var(--text-secondary); font-size: 0.92em; }
 
-    .today-btn:hover {
-      border-color: var(--button-bg);
-      color: var(--button-bg);
-    }
-
-    .month-summary {
-      text-align: center;
-      margin-top: 14px;
-      font-size: 0.85em;
-      color: var(--text-secondary);
-    }
-
-    .month-summary span {
-      font-weight: 600;
-      color: var(--text-color);
-    }
-
-    .calendar-table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-    }
-
-    .calendar-table th {
-      padding: 10px 0;
-      font-size: 0.9em;
-      font-weight: 600;
-      color: var(--text-secondary);
-      border-bottom: 2px solid var(--card-border);
-      text-align: center;
-    }
-
-    .calendar-table td {
-      padding: 0;
-      text-align: center;
-      vertical-align: middle;
-    }
+    .calendar-table { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
+    .calendar-table th { padding: 4px 0 8px; font-size: 0.82em; font-weight: 600; color: var(--text-secondary); text-align: center; }
+    .calendar-table th.weekend { color: var(--primary); }
+    .calendar-table td { padding: 0; }
 
     .day-cell {
-      height: 68px;
+      height: 76px;
+      border-radius: 10px;
+      padding: 6px 8px;
+      cursor: pointer;
+      position: relative;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      cursor: default;
-      border-radius: 6px;
-      margin: 3px;
-      transition: background-color 0.15s ease;
-      font-size: 1.05em;
-      position: relative;
-    }
-
-    .day-cell.other-month {
+      justify-content: space-between;
+      background: var(--card-soft);
       color: var(--text-color);
-      opacity: 0.4;
+      border: 1px solid transparent;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
+      text-align: left;
+      width: 100%;
     }
 
-    .day-cell.rest {
-      background: var(--rest-bg);
-      color: var(--rest-color);
-    }
+    .day-cell:hover { transform: translateY(-1px); box-shadow: 0 3px 10px var(--shadow); }
+    .day-cell.colored { color: #fff; border-color: transparent; }
+    .day-cell.other-month { opacity: 0.42; }
+    .day-cell.today { box-shadow: inset 0 0 0 2px var(--today-ring); font-weight: 700; }
+    .day-cell.other-month.today { opacity: 0.75; }
 
-    .day-cell.work-sat {
-      background: var(--work-bg);
-      color: var(--work-color);
-    }
-
-    .day-cell.today {
-      box-shadow: inset 0 0 0 2px var(--button-hover);
-      font-weight: 700;
-    }
-
-    .day-num {
-      font-size: 1em;
-    }
-
-    .day-tag {
+    .day-top { display: flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0; }
+    .day-num { font-size: 0.92em; font-weight: 700; line-height: 1; flex-shrink: 0; }
+    .hol-tag {
+      align-self: flex-start;
       font-size: 0.62em;
-      margin-top: 3px;
-      font-weight: 600;
-      min-height: 1em;
+      font-weight: 700;
+      line-height: 1.3;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--hol-red);
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+    .hol-tag.makeup { color: var(--hol-amber); }
+    .day-cell:not(.colored) .hol-tag { background: var(--hol-red-bg); }
+    .day-cell:not(.colored) .hol-tag.makeup { background: var(--hol-amber-bg); }
+    .today-pill {
+      font-size: 0.62em;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--today-ring);
+      margin-left: 4px;
+    }
+    .day-cell:not(.colored) .today-pill { background: var(--primary); color: #fff; }
+    .day-marks { font-size: 0.72em; opacity: 0.85; display: inline-flex; gap: 3px; align-items: center; }
 
+    .day-shift { display: flex; align-items: baseline; gap: 5px; }
+    .day-shift .sh-name { font-size: 0.98em; font-weight: 700; line-height: 1.1; }
+    .day-shift .sh-time { font-size: 0.65em; opacity: 0.85; }
+
+    /* 多人纵览格 */
+    .overview-list { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+    .overview-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68em;
+      line-height: 1.35;
+      min-width: 0;
+    }
+    .overview-row .ov-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 52px;
+      color: var(--text-secondary);
+      flex-shrink: 1;
+    }
+    .overview-row .ov-pill {
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #fff;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .overview-more { font-size: 0.66em; color: var(--text-secondary); }
+
+    /* 统计 */
+    .stats-area { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--card-border); }
+    .stats-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      font-size: 0.85em;
+      color: var(--text-secondary);
+    }
+    .stats-head strong { color: var(--text-color); }
+    .stats-bars { display: flex; flex-direction: column; gap: 7px; }
+    .stat-row { display: flex; align-items: center; gap: 8px; font-size: 0.82em; }
+    .stat-name { width: 66px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .stat-track { flex: 1; height: 9px; border-radius: 99px; background: var(--card-soft); border: 1px solid var(--card-border); overflow: hidden; }
+    .stat-fill { height: 100%; border-radius: 99px; min-width: 2px; }
+    .stat-val { width: 56px; text-align: right; flex-shrink: 0; color: var(--text-secondary); }
+
+    .center { text-align: center; margin-top: 22px; }
     .back-link {
       display: inline-block;
-      margin-top: 30px;
-      padding: 10px 20px;
-      background: var(--button-bg);
-      color: white;
+      padding: 10px 22px;
+      background: var(--primary);
+      color: #fff;
       text-decoration: none;
-      border-radius: 5px;
-      font-weight: bold;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.9em;
       transition: background-color 0.2s ease;
     }
+    .back-link:hover { background: var(--primary-hover); }
 
-    .back-link:hover {
-      background: var(--button-hover);
+    /* 弹窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop[hidden] { display: none; }
+    .modal {
+      background: var(--modal-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 430px;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 18px 20px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .modal-head h3 { margin: 0; font-size: 1.1em; }
+    .modal-close { border: none; background: transparent; color: var(--text-secondary); font-size: 1.3em; padding: 2px 6px; }
+    .modal-holiday {
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 0.82em;
+      font-weight: 600;
+      margin-bottom: 14px;
+      background: var(--hol-red-bg);
+      color: var(--hol-red);
+    }
+    .modal-holiday.makeup { background: var(--hol-amber-bg); color: var(--hol-amber); }
+    .today-holiday { color: var(--hol-red); font-weight: 700; }
+    .today-holiday.makeup { color: var(--hol-amber); }
+    .edit-block { margin-bottom: 16px; }
+    .edit-block-title { font-size: 0.85em; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+    .edit-block-title .auto-tag { font-size: 0.78em; font-weight: 400; color: var(--text-secondary); }
+    .shift-choices { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 9px; }
+    .shift-choice {
+      border: 2px solid transparent;
+      border-radius: 8px;
+      color: #fff;
+      padding: 7px 11px;
+      font-size: 0.85em;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      opacity: 0.78;
+    }
+    .shift-choice.selected { opacity: 1; border-color: var(--text-color); box-shadow: 0 0 0 2px var(--card-bg) inset; }
+    .shift-choice .sc-time { font-size: 0.78em; font-weight: 400; opacity: 0.9; }
+    .note-input { width: 100%; min-height: 56px; resize: vertical; font-size: 0.88em; }
+    .edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+    .name-modal-input { width: 100%; margin-bottom: 14px; }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background: #1f2a26;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 0.86em;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 80;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 640px) {
+      body { padding: 16px 10px 30px; }
+      .page-head h1 { font-size: 1.45em; }
+      .app-icon { width: 44px; height: 44px; border-radius: 12px; }
+      .calendar-card, .settings-panel, .today-card, .toolbar { padding: 14px; }
+      .calendar-table { border-spacing: 2px; }
+      .day-cell { height: 62px; padding: 4px 4px; border-radius: 7px; }
+      .day-shift .sh-name { font-size: 0.85em; }
+      .day-shift .sh-time { display: none; }
+      .hol-tag { font-size: 0.56em; padding: 0 3px; }
+      .day-marks { font-size: 0.65em; }
+      .hb-note { margin-left: 0; }
+      .month-title { font-size: 1.2em; }
+      .settings-grid { grid-template-columns: 1fr; }
+      .toolbar-actions { width: 100%; }
+      .btn { padding: 6px 9px; font-size: 0.8em; }
+      .today-pill { display: none; }
     }
 
-    .center {
-      text-align: center;
-    }
-
-    @media (max-width: 600px) {
-      body {
-        padding: 15px;
-      }
-
-      h1 {
-        font-size: 2em;
-      }
-
-      .calendar-card,
-      .settings-card {
-        max-width: 100%;
-        padding: 15px;
-      }
-
-      .day-cell {
-        height: 52px;
-        font-size: 0.9em;
-      }
-
-      .month-title {
-        font-size: 1.3em;
-        min-width: 130px;
-      }
-
-      .nav-btn {
-        padding: 6px 14px;
-        font-size: 0.9em;
-      }
-
-      .settings-row {
-        flex-direction: column;
-        align-items: stretch;
-      }
-
-      .settings-row input[type="date"] {
-        width: 100%;
-      }
-
-      .radio-group {
-        justify-content: space-between;
-      }
+    @media print {
+      body { background: #fff; color: #000; padding: 0; }
+      .toolbar, .settings-panel, .back-link, .modal-backdrop, .toast, #goTodayBtn, .calendar-header .btn { display: none !important; }
+      .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
+      .day-cell, .cycle-cell, .stat-fill, .today-badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .container { max-width: 100%; }
     }
   </style>
 </head>
 
 <body>
   <div class="container">
-    <h1>大小周日历</h1>
-    <p class="subtitle">设置起始周类型，日历视图直接显示双休/单休排班（周一为每周第一天）</p>
+    <header class="page-head">
+      <div class="app-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="17" rx="3"></rect>
+          <path d="M8 2v4M16 2v4M3 9h18"></path>
+          <path d="M8.5 14.5l2.2 2.2 4.6-4.6"></path>
+        </svg>
+      </div>
+      <div>
+        <h1>排班日历</h1>
+        <p class="subtitle">按周期自动排班 · 大小周 / 轮班倒班 · 班次配色 · 节假日与调休 · 手动改班与统计</p>
+      </div>
+    </header>
 
-    <div class="settings-card">
-      <div class="settings-row">
-        <label class="field-label" for="startDate">起始周</label>
-        <input type="date" id="startDate" onchange="onSettingChange()" />
-        <div class="radio-group">
-          <label><input type="radio" name="baseType" value="big" checked onchange="onSettingChange()" /> 大周（双休）</label>
-          <label><input type="radio" name="baseType" value="small" onchange="onSettingChange()" /> 小周（单休）</label>
+    <section class="card today-card" id="todayCard"></section>
+
+    <section class="card toolbar">
+      <div class="cal-tabs" id="calTabs"></div>
+      <div class="toolbar-actions">
+        <button class="btn" id="holidayBtn" type="button">节假日</button>
+        <button class="btn" id="overviewBtn" type="button">多人纵览</button>
+        <button class="btn" id="settingsBtn" type="button">排班设置</button>
+        <button class="btn" id="csvBtn" type="button">导出 CSV</button>
+        <button class="btn" id="icsBtn" type="button">导出日历</button>
+        <button class="btn" id="backupBtn" type="button">备份</button>
+        <button class="btn" id="importBtn" type="button">导入</button>
+        <button class="btn" id="printBtn" type="button">打印</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+    </section>
+
+    <section class="card settings-panel" id="settingsPanel" hidden>
+      <div class="settings-grid">
+        <div class="panel-block">
+          <h3>排班模板 <span class="hint">切换模板会重置该日历的班次与周期</span></h3>
+          <div class="template-chips" id="templateChips"></div>
+          <div class="field-row">
+            <label for="startDate">周期起始日</label>
+            <input type="date" id="startDate">
+          </div>
+          <div class="field-row" id="weekBaseRow" hidden>
+            <span>起始周</span>
+            <div class="radio-group" id="weekBaseGroup">
+              <label><input type="radio" name="weekBase" value="big" checked> 大周（双休）</label>
+              <label><input type="radio" name="weekBase" value="small"> 小周（单休）</label>
+            </div>
+          </div>
+          <div class="field-row" id="offsetRow" hidden>
+            <label for="cycleOffset">周期起点偏移</label>
+            <input type="number" id="cycleOffset" min="0" max="365" value="0">
+            <span>天</span>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <h3>周期序列 <span class="hint">点击格子切换班次 · 悬停角落 × 删除该天</span></h3>
+          <div class="cycle-strip" id="cycleStrip"></div>
+          <div class="field-row">
+            <button class="btn" id="addCycleDay" type="button">+ 追加一天</button>
+            <button class="btn" id="popCycleDay" type="button">- 去掉末位</button>
+            <span class="hint" id="cycleLenHint"></span>
+          </div>
+        </div>
+
+        <div class="panel-block full-span">
+          <h3>班次管理 <span class="hint">每人每天一个班次；起止时间用于工时统计与导出的日历提醒</span></h3>
+          <div class="shift-list" id="shiftList"></div>
+          <button class="btn" id="addShiftBtn" type="button">+ 新增班次</button>
+        </div>
+
+        <div class="panel-block full-span panel-divider">
+          <h3>当前排班本</h3>
+          <div class="field-row">
+            <input type="text" id="calNameInput" maxlength="16" style="width:180px" aria-label="排班本名称">
+            <button class="btn" id="renameCalBtn" type="button">保存名称</button>
+            <button class="btn danger" id="deleteCalBtn" type="button">删除本日历</button>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div class="calendar-card">
+    <section class="card calendar-card">
       <div class="calendar-header">
-        <button class="nav-btn" onclick="changeMonth(-1)">上个月</button>
+        <button class="btn primary" id="prevMonthBtn" type="button">上个月</button>
         <div class="month-title" id="monthTitle">-</div>
-        <button class="nav-btn" onclick="changeMonth(1)">下个月</button>
+        <button class="btn primary" id="nextMonthBtn" type="button">下个月</button>
       </div>
-
-      <button class="today-btn" onclick="goToday()">回到今天</button>
-
-      <div class="legend">
-        <span class="legend-item"><i class="legend-dot rest"></i>休息日（双休/周日）</span>
-        <span class="legend-item"><i class="legend-dot work"></i>补班日（小周周六）</span>
+      <div class="sub-bar">
+        <button class="btn" id="goTodayBtn" type="button">回到今天</button>
+        <div class="legend" id="legend"></div>
       </div>
-
+      <div class="holiday-bar" id="holidayBar" hidden></div>
       <table class="calendar-table">
         <thead>
           <tr>
-            <th>一</th>
-            <th>二</th>
-            <th>三</th>
-            <th>四</th>
-            <th>五</th>
-            <th>六</th>
-            <th>日</th>
+            <th>一</th><th>二</th><th>三</th><th>四</th><th>五</th><th class="weekend">六</th><th class="weekend">日</th>
           </tr>
         </thead>
         <tbody id="calendarBody"></tbody>
       </table>
-
-      <div class="month-summary" id="monthSummary"></div>
-    </div>
+      <div class="stats-area" id="statsArea"></div>
+    </section>
 
     <div class="center">
       <a href="./index.html" class="back-link">返回工具列表</a>
     </div>
   </div>
 
+  <div class="modal-backdrop" id="dayModal" hidden>
+    <div class="modal" id="dayModalBox"></div>
+  </div>
+
+  <div class="modal-backdrop" id="nameModal" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="nameModalTitle">新建排班本</h3>
+        <button class="modal-close" id="nameModalClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <input type="text" class="name-modal-input" id="nameModalInput" maxlength="16" placeholder="例如：我的排班 / 小林轮班">
+      <div class="edit-actions">
+        <button class="btn" id="nameModalCancel" type="button">取消</button>
+        <button class="btn primary" id="nameModalOk" type="button">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
   <script>
-    // 当前查看的月份（默认今天所在月）
-    let currentDate = new Date();
-    // 起始周的周一（由起始日期计算）
-    let startMonday = getMonday(new Date());
-    // 起始周是否为大周
-    let baseIsBig = true;
+    'use strict';
 
-    function pad(n) {
-      return n < 10 ? '0' + n : '' + n;
+    const STORE_KEY = 'tool-shift-calendar-v1';
+    const WEEK_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    const PALETTE = ['#28a745', '#e67e22', '#3b82f6', '#f59e0b', '#7c3aed', '#ef4444', '#0ea5e9', '#14b8a6', '#ec4899', '#64748b'];
+
+    function makeShift(id, name, short, color, start, end, isRest) {
+      return { id, name, short, color, start: start || '', end: end || '', isRest: !!isRest };
     }
 
-    // 取某日所在周的周一（周一为每周第一天）
-    function getMonday(date) {
-      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-      const day = d.getDay(); // 0=周日 .. 6=周六
-      const diff = day === 0 ? -6 : 1 - day;
-      d.setDate(d.getDate() + diff);
-      return d;
+    const TEMPLATES = [
+      {
+        id: 'bigsmall', name: '大小周', desc: '14 天循环 · 双休 / 单休交替', hasWeekBase: true,
+        shifts: [
+          makeShift('w', '上班', '班', '#e67e22', '09:00', '18:00', false),
+          makeShift('r', '休息', '休', '#28a745', '', '', true)
+        ],
+        cycle: ['w', 'w', 'w', 'w', 'w', 'r', 'r', 'w', 'w', 'w', 'w', 'w', 'w', 'r']
+      },
+      {
+        id: 'double', name: '双休', desc: '7 天循环 · 上五休二',
+        shifts: [
+          makeShift('w', '上班', '班', '#e67e22', '09:00', '18:00', false),
+          makeShift('r', '休息', '休', '#28a745', '', '', true)
+        ],
+        cycle: ['w', 'w', 'w', 'w', 'w', 'r', 'r']
+      },
+      {
+        id: 'single', name: '单休', desc: '7 天循环 · 上六休一',
+        shifts: [
+          makeShift('w', '上班', '班', '#e67e22', '09:00', '18:00', false),
+          makeShift('r', '休息', '休', '#28a745', '', '', true)
+        ],
+        cycle: ['w', 'w', 'w', 'w', 'w', 'w', 'r']
+      },
+      {
+        id: 'twoOnTwoOff', name: '做二休二', desc: '4 天循环',
+        shifts: [
+          makeShift('d', '白班', '白', '#3b82f6', '08:00', '20:00', false),
+          makeShift('r', '休息', '休', '#28a745', '', '', true)
+        ],
+        cycle: ['d', 'd', 'r', 'r']
+      },
+      {
+        id: 'fourOnTwoOff', name: '上四休二', desc: '6 天循环',
+        shifts: [
+          makeShift('w', '白班', '白', '#3b82f6', '08:00', '20:00', false),
+          makeShift('r', '休息', '休', '#28a745', '', '', true)
+        ],
+        cycle: ['w', 'w', 'w', 'w', 'r', 'r']
+      },
+      {
+        id: 'threeTwo', name: '三班两倒', desc: '3 天循环 · 白 / 夜 / 休',
+        shifts: [
+          makeShift('d', '白班', '白', '#3b82f6', '08:00', '20:00', false),
+          makeShift('n', '夜班', '夜', '#7c3aed', '20:00', '08:00', false),
+          makeShift('r', '休息', '休', '#28a745', '', '', true)
+        ],
+        cycle: ['d', 'n', 'r']
+      },
+      {
+        id: 'fourTwo', name: '四班两倒', desc: '4 天循环 · 白 / 夜 / 休 / 休',
+        shifts: [
+          makeShift('d', '白班', '白', '#3b82f6', '08:00', '20:00', false),
+          makeShift('n', '夜班', '夜', '#7c3aed', '20:00', '08:00', false),
+          makeShift('r', '休息', '休', '#28a745', '', '', true)
+        ],
+        cycle: ['d', 'n', 'r', 'r']
+      },
+      {
+        id: 'fourThree', name: '四班三倒', desc: '8 天循环 · 白 / 中 / 夜',
+        shifts: [
+          makeShift('d', '白班', '白', '#3b82f6', '08:00', '16:00', false),
+          makeShift('m', '中班', '中', '#f59e0b', '16:00', '00:00', false),
+          makeShift('n', '夜班', '夜', '#7c3aed', '00:00', '08:00', false),
+          makeShift('r', '休息', '休', '#28a745', '', '', true)
+        ],
+        cycle: ['d', 'd', 'm', 'm', 'n', 'n', 'r', 'r']
+      },
+      {
+        id: 'fiveThree', name: '五班三倒', desc: '10 天循环 · 白 / 中 / 夜 / 长休',
+        shifts: [
+          makeShift('d', '白班', '白', '#3b82f6', '08:00', '16:00', false),
+          makeShift('m', '中班', '中', '#f59e0b', '16:00', '00:00', false),
+          makeShift('n', '夜班', '夜', '#7c3aed', '00:00', '08:00', false),
+          makeShift('r', '休息', '休', '#28a745', '', '', true)
+        ],
+        cycle: ['d', 'd', 'm', 'm', 'n', 'n', 'r', 'r', 'r', 'r']
+      }
+    ];
+
+    // 国务院办公厅《关于 2025 / 2026 / 2027 年部分节假日安排的通知》
+    const HOLIDAY_DATA = {
+      2025: [
+        { name: '元旦', short: '元旦', start: '01-01', end: '01-01' },
+        { name: '春节', short: '春节', firstLabel: '除夕', start: '01-28', end: '02-04', makeup: ['01-26', '02-08'] },
+        { name: '清明节', short: '清明', start: '04-04', end: '04-06' },
+        { name: '劳动节', short: '劳动节', start: '05-01', end: '05-05', makeup: ['04-27'] },
+        { name: '端午节', short: '端午', start: '05-31', end: '06-02' },
+        { name: '国庆节、中秋节', short: '双节', start: '10-01', end: '10-08', makeup: ['09-28', '10-11'] }
+      ],
+      2026: [
+        { name: '元旦', short: '元旦', start: '01-01', end: '01-03', makeup: ['01-04'] },
+        { name: '春节', short: '春节', start: '02-15', end: '02-23', makeup: ['02-14', '02-28'] },
+        { name: '清明节', short: '清明', start: '04-04', end: '04-06' },
+        { name: '劳动节', short: '劳动节', start: '05-01', end: '05-05', makeup: ['05-09'] },
+        { name: '端午节', short: '端午', start: '06-19', end: '06-21' },
+        { name: '中秋节', short: '中秋', start: '09-25', end: '09-27' },
+        { name: '国庆节', short: '国庆', start: '10-01', end: '10-07', makeup: ['09-20', '10-10'] }
+      ],
+      2027: [
+        { name: '元旦', short: '元旦', start: '01-01', end: '01-03' },
+        { name: '春节', short: '春节', firstLabel: '除夕', start: '02-05', end: '02-13', makeup: ['01-31', '02-14'] },
+        { name: '清明节', short: '清明', start: '04-03', end: '04-05' },
+        { name: '劳动节', short: '劳动节', start: '05-01', end: '05-05', makeup: ['05-08'] },
+        { name: '端午节', short: '端午', start: '06-09', end: '06-09' },
+        { name: '中秋节', short: '中秋', start: '09-15', end: '09-15' },
+        { name: '国庆节', short: '国庆', start: '10-01', end: '10-07', makeup: ['09-26', '10-09'] }
+      ]
+    };
+
+    // ---------- 日期工具 ----------
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    function fmtDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    function parseDate(s) {
+      const p = String(s || '').split('-').map(Number);
+      if (p.length !== 3 || p.some(isNaN)) return null;
+      return new Date(p[0], p[1] - 1, p[2]);
+    }
+    function addDays(d, n) {
+      const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      x.setDate(x.getDate() + n);
+      return x;
+    }
+    function getMonday(d) {
+      const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      const w = x.getDay();
+      return addDays(x, w === 0 ? -6 : 1 - w);
+    }
+    function diffDays(a, b) {
+      return Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate()) -
+        new Date(b.getFullYear(), b.getMonth(), b.getDate())) / 86400000);
+    }
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    }
+    function uid(prefix) { return prefix + '-' + Math.random().toString(36).slice(2, 9); }
+    function shiftHours(sh) {
+      if (!sh || !sh.start || !sh.end) return 0;
+      const t = v => { const p = v.split(':').map(Number); return p[0] * 60 + (p[1] || 0); };
+      let m = t(sh.end) - t(sh.start);
+      if (m <= 0) m += 24 * 60;
+      return m / 60;
     }
 
-    // 判断某日所在周是否为大周
-    function isBigWeek(date) {
-      const cellMonday = getMonday(date);
-      // 相对起始周的周差（以7天为单位）
-      const diffWeeks = Math.round((cellMonday - startMonday) / (7 * 24 * 3600 * 1000));
-      const even = (diffWeeks % 2 === 0);
-      return even ? baseIsBig : !baseIsBig;
+    // 展开节假日与调休数据，按 'YYYY-MM-DD' 建索引
+    const HOLIDAY_MAP = {};
+    const MAKEUP_MAP = {};
+    Object.keys(HOLIDAY_DATA).forEach(y => {
+      HOLIDAY_DATA[y].forEach(h => {
+        const s = parseDate(y + '-' + h.start);
+        const e = parseDate(y + '-' + h.end);
+        const total = diffDays(e, s) + 1;
+        const m1 = Number(h.start.slice(0, 2)), d1 = Number(h.start.slice(3));
+        const m2 = Number(h.end.slice(0, 2)), d2 = Number(h.end.slice(3));
+        const rangeText = m1 + '月' + d1 + '日' + (h.start === h.end ? '' : '–' + m2 + '月' + d2 + '日');
+        for (let d = s; diffDays(d, e) <= 0; d = addDays(d, 1)) {
+          const idx = diffDays(d, s) + 1;
+          HOLIDAY_MAP[fmtDate(d)] = {
+            type: 'holiday', name: h.name, short: h.short || h.name,
+            label: (h.firstLabel && idx === 1) ? h.firstLabel : (h.short || h.name),
+            index: idx, total, rangeText
+          };
+        }
+        (h.makeup || []).forEach(md => {
+          MAKEUP_MAP[y + '-' + md] = { type: 'makeup', name: h.name + '调休', dateText: Number(md.slice(0, 2)) + '月' + Number(md.slice(3)) + '日' };
+        });
+      });
+    });
+
+    function holidayInfo(date) {
+      const key = fmtDate(date);
+      return HOLIDAY_MAP[key] || MAKEUP_MAP[key] || null;
     }
 
-    function isSameDay(a, b) {
-      return a.getFullYear() === b.getFullYear() &&
-        a.getMonth() === b.getMonth() &&
-        a.getDate() === b.getDate();
+    function holidayMonthInfo(y, m) {
+      const prefix = y + '-' + pad(m + 1) + '-';
+      const holidays = [], makeups = [], seen = new Set();
+      const days = new Date(y, m + 1, 0).getDate();
+      for (let d = 1; d <= days; d++) {
+        const h = HOLIDAY_MAP[prefix + pad(d)];
+        if (h && !seen.has(h.name + h.rangeText)) {
+          seen.add(h.name + h.rangeText);
+          holidays.push(h);
+        }
+        const mk = MAKEUP_MAP[prefix + pad(d)];
+        if (mk) makeups.push(mk);
+      }
+      return { holidays, makeups };
     }
 
-    function onSettingChange() {
-      const input = document.getElementById('startDate').value;
-      if (!input) return;
-      const d = new Date(input + 'T00:00:00');
-      if (isNaN(d.getTime())) return;
-      startMonday = getMonday(d);
-      baseIsBig = document.querySelector('input[name="baseType"]:checked').value === 'big';
-      renderCalendar();
+    // ---------- 状态 ----------
+    function createCalendar(name, templateId) {
+      const today = new Date();
+      const tpl = TEMPLATES.find(t => t.id === templateId) || TEMPLATES[0];
+      return {
+        id: uid('cal'),
+        name: name || '我的排班',
+        templateId: tpl.id,
+        startDate: fmtDate(getMonday(today)),
+        offset: 0,
+        shifts: tpl.shifts.map(s => ({ ...s })),
+        cycle: tpl.cycle.slice(),
+        overrides: {}
+      };
+    }
+
+    function defaultState() {
+      const now = new Date();
+      return {
+        calendars: [createCalendar('我的排班', 'bigsmall')],
+        activeId: null,
+        overview: false,
+        showHolidays: true,
+        viewYear: now.getFullYear(),
+        viewMonth: now.getMonth()
+      };
+    }
+
+    function normalizeState(raw) {
+      if (!raw || !Array.isArray(raw.calendars) || !raw.calendars.length) return defaultState();
+      const cals = raw.calendars.map((c, i) => {
+        const shifts = Array.isArray(c.shifts) && c.shifts.length ? c.shifts.map((s, j) => ({
+          id: String(s.id || ('s' + j)),
+          name: String(s.name || '班次'),
+          short: String(s.short || s.name || '班').slice(0, 2),
+          color: /^#[0-9a-fA-F]{6}$/.test(s.color) ? s.color : PALETTE[j % PALETTE.length],
+          start: String(s.start || ''),
+          end: String(s.end || ''),
+          isRest: !!s.isRest
+        })) : createCalendar().shifts;
+        const validIds = new Set(shifts.map(s => s.id));
+        const cycle = Array.isArray(c.cycle) && c.cycle.length
+          ? c.cycle.map(id => validIds.has(id) ? id : shifts[0].id)
+          : shifts.map(s => s.id);
+        const overrides = {};
+        if (c.overrides && typeof c.overrides === 'object') {
+          Object.keys(c.overrides).forEach(k => {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+            const o = c.overrides[k] || {};
+            overrides[k] = {
+              shiftId: o.shiftId && validIds.has(o.shiftId) ? o.shiftId : undefined,
+              note: typeof o.note === 'string' ? o.note : ''
+            };
+          });
+        }
+        return {
+          id: String(c.id || uid('cal')),
+          name: String(c.name || ('排班本 ' + (i + 1))).slice(0, 16),
+          templateId: String(c.templateId || 'custom'),
+          startDate: parseDate(c.startDate) ? c.startDate : fmtDate(getMonday(new Date())),
+          offset: Math.max(0, Number(c.offset) || 0),
+          shifts, cycle, overrides
+        };
+      });
+      const now = new Date();
+      return {
+        calendars: cals,
+        activeId: cals.some(c => c.id === raw.activeId) ? raw.activeId : cals[0].id,
+        overview: !!raw.overview,
+        showHolidays: raw.showHolidays !== false,
+        viewYear: Number(raw.viewYear) || now.getFullYear(),
+        viewMonth: (Number(raw.viewMonth) >= 0 && Number(raw.viewMonth) <= 11) ? Number(raw.viewMonth) : now.getMonth()
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) return normalizeState(JSON.parse(raw));
+      } catch (e) { /* 忽略损坏数据 */ }
+      return defaultState();
+    }
+
+    let state = loadState();
+    if (!state.activeId) state.activeId = state.calendars[0].id;
+
+    function save() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+      catch (e) { showToast('本地保存失败，请导出备份'); }
+    }
+
+    function activeCal() {
+      return state.calendars.find(c => c.id === state.activeId) || state.calendars[0];
+    }
+    function getShift(cal, id) {
+      return cal.shifts.find(s => s.id === id) || cal.shifts[0];
+    }
+    function effectiveShiftId(cal, date) {
+      const ov = cal.overrides[fmtDate(date)];
+      if (ov && ov.shiftId) return ov.shiftId;
+      const start = parseDate(cal.startDate) || getMonday(new Date());
+      const diff = diffDays(date, start) - (Number(cal.offset) || 0);
+      const len = cal.cycle.length;
+      const idx = ((diff % len) + len) % len;
+      return cal.cycle[idx];
+    }
+    function effectiveShift(cal, date) {
+      return getShift(cal, effectiveShiftId(cal, date));
+    }
+
+    // ---------- DOM ----------
+    const $ = id => document.getElementById(id);
+    const el = {
+      todayCard: $('todayCard'), calTabs: $('calTabs'), overviewBtn: $('overviewBtn'),
+      holidayBtn: $('holidayBtn'), holidayBar: $('holidayBar'),
+      settingsBtn: $('settingsBtn'), settingsPanel: $('settingsPanel'),
+      templateChips: $('templateChips'), startDate: $('startDate'),
+      weekBaseRow: $('weekBaseRow'), weekBaseGroup: $('weekBaseGroup'),
+      offsetRow: $('offsetRow'), cycleOffset: $('cycleOffset'),
+      cycleStrip: $('cycleStrip'), cycleLenHint: $('cycleLenHint'),
+      shiftList: $('shiftList'), calNameInput: $('calNameInput'),
+      monthTitle: $('monthTitle'), legend: $('legend'), calendarBody: $('calendarBody'),
+      statsArea: $('statsArea'), dayModal: $('dayModal'), dayModalBox: $('dayModalBox'),
+      nameModal: $('nameModal'), nameModalTitle: $('nameModalTitle'),
+      nameModalInput: $('nameModalInput'), importFile: $('importFile'), toast: $('toast')
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2200);
+    }
+
+    function download(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // ---------- 渲染：今日概览 ----------
+    function renderTodayCard() {
+      const today = new Date();
+      const tomorrow = addDays(today, 1);
+      const dateLine = today.getFullYear() + '年' + (today.getMonth() + 1) + '月' + today.getDate() + '日 ' + WEEK_NAMES[today.getDay()];
+
+      let html = '<div class="today-card-head">' +
+        '<h2 class="section-title"><span class="dot-live"></span>今日班次</h2>' +
+        '<span class="today-date">' + dateLine + '</span></div><div class="today-grid">';
+
+      state.calendars.forEach(cal => {
+        const sh = effectiveShift(cal, today);
+        const next = effectiveShift(cal, tomorrow);
+        html += '<div class="today-item">' +
+          '<div class="today-badge" style="background:' + esc(sh.color) + '">' +
+          '<span class="big">' + esc(sh.short) + '</span>' +
+          (sh.start && sh.end ? '<span class="small">' + esc(sh.start) + '</span>' : '') +
+          '</div><div class="today-meta">' +
+          '<div class="today-name">' + esc(cal.name) + '</div>' +
+          '<div class="today-shift">' + esc(sh.name) + (sh.isRest ? '' : (sh.start ? ' · ' + esc(sh.start) + '-' + esc(sh.end) : '')) + '</div>' +
+          '<div class="today-sub">明天：' + esc(next.name) + (cal.overrides[fmtDate(today)] && cal.overrides[fmtDate(today)].note ? ' · 备注：' + esc(cal.overrides[fmtDate(today)].note) : '') + '</div>' +
+          '</div></div>';
+      });
+      html += '</div>';
+
+      // 下一班 / 下次休息倒计时（按当前日历）
+      const cal = activeCal();
+      let restIn = -1, workIn = -1;
+      for (let i = 1; i <= 40; i++) {
+        const d = addDays(today, i);
+        const s = effectiveShift(cal, d);
+        if (restIn < 0 && s.isRest) restIn = i;
+        if (workIn < 0 && !s.isRest) workIn = i;
+        if (restIn >= 0 && workIn >= 0) break;
+      }
+      const todayRest = effectiveShift(cal, today).isRest;
+      html += '<div class="countdown-line"><span>' + esc(cal.name) + '：</span>';
+      html += '<span>' + (todayRest ? '今天休息' : ('距下次休息 <strong>' + (restIn < 0 ? '—' : restIn + ' 天') + '</strong>')) + '</span>';
+      if (todayRest) html += '<span>距下一班 <strong>' + (workIn < 0 ? '—' : workIn + ' 天') + '</strong></span>';
+      if (state.showHolidays) {
+        const hi = holidayInfo(today);
+        if (hi) {
+          const text = hi.type === 'holiday'
+            ? ('今天是 ' + hi.name + ' · 假期第 ' + hi.index + '/' + hi.total + ' 天')
+            : ('今天是调休上班日（' + hi.name + '）');
+          html += '<span class="today-holiday' + (hi.type === 'makeup' ? ' makeup' : '') + '">' + esc(text) + '</span>';
+        }
+      }
+      html += '<span>点击日历中任意一天可手动改班 / 写备注</span></div>';
+
+      el.todayCard.innerHTML = html;
+    }
+
+    // ---------- 渲染：排班本标签 ----------
+    function renderTabs() {
+      const today = new Date();
+      let html = '';
+      state.calendars.forEach(cal => {
+        const sh = effectiveShift(cal, today);
+        const active = cal.id === state.activeId;
+        html += '<button class="cal-tab' + (active ? ' active' : '') + '" type="button" data-id="' + esc(cal.id) + '">' +
+          '<span class="tab-dot" style="background:' + (active ? '#fff' : esc(sh.color)) + '"></span>' +
+          esc(cal.name) + '<span style="opacity:.75;font-weight:500">' + esc(sh.short) + '</span></button>';
+      });
+      html += '<button class="add-cal-btn" id="addCalBtn" type="button" title="新建排班本">+</button>';
+      el.calTabs.innerHTML = html;
+
+      el.calTabs.querySelectorAll('.cal-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeId = btn.dataset.id;
+          save();
+          renderDynamic();
+          renderSettings();
+        });
+      });
+      $('addCalBtn').addEventListener('click', () => openNameModal('新建排班本', '', name => {
+        const cal = createCalendar(name, 'bigsmall');
+        state.calendars.push(cal);
+        state.activeId = cal.id;
+        save();
+        renderDynamic();
+        renderSettings();
+        showToast('已新建排班本：' + name);
+      }));
+      el.overviewBtn.classList.toggle('active', state.overview);
+      el.overviewBtn.textContent = state.overview ? '退出纵览' : '多人纵览';
+      el.holidayBtn.classList.toggle('active', state.showHolidays);
+    }
+
+    // ---------- 渲染：设置面板 ----------
+    function renderSettings() {
+      const cal = activeCal();
+      el.templateChips.innerHTML = '';
+      TEMPLATES.forEach(tpl => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip' + (cal.templateId === tpl.id ? ' active' : '');
+        b.textContent = tpl.name;
+        b.title = tpl.desc;
+        b.addEventListener('click', () => {
+          if (Object.keys(cal.overrides).length && !confirm('切换模板将清空「' + cal.name + '」的手动改班与备注，继续吗？')) return;
+          cal.templateId = tpl.id;
+          cal.shifts = tpl.shifts.map(s => ({ ...s }));
+          cal.cycle = tpl.cycle.slice();
+          cal.offset = 0;
+          cal.overrides = {};
+          save();
+          renderDynamic();
+          renderSettings();
+          showToast('已应用模板：' + tpl.name);
+        });
+        el.templateChips.appendChild(b);
+      });
+
+      el.startDate.value = cal.startDate;
+      const isBigSmall = cal.templateId === 'bigsmall';
+      el.weekBaseRow.hidden = !isBigSmall;
+      el.offsetRow.hidden = isBigSmall;
+      if (isBigSmall) {
+        const base = cal.offset === 7 ? 'small' : 'big';
+        const radio = el.weekBaseGroup.querySelector('input[value="' + base + '"]');
+        if (radio) radio.checked = true;
+      } else {
+        el.cycleOffset.value = cal.offset;
+      }
+      el.calNameInput.value = cal.name;
+      $('deleteCalBtn').disabled = state.calendars.length <= 1;
+
+      renderCycleStrip();
+      renderShiftList();
+    }
+
+    function renderCycleStrip() {
+      const cal = activeCal();
+      el.cycleStrip.innerHTML = '';
+      cal.cycle.forEach((sid, idx) => {
+        const sh = getShift(cal, sid);
+        const cell = document.createElement('div');
+        cell.className = 'cycle-cell';
+        cell.style.background = sh.color;
+        cell.title = '第 ' + (idx + 1) + ' 天：' + sh.name + '（点击切换班次，Shift+点击反向）';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.cssText = 'border:none;background:transparent;color:inherit;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;font:inherit;padding:0;cursor:pointer;';
+        btn.innerHTML = '<span class="idx">' + (idx + 1) + '</span><span class="txt">' + esc(sh.short) + '</span>';
+        btn.addEventListener('click', e => {
+          const pos = cal.shifts.findIndex(s => s.id === sid);
+          const dir = e.shiftKey ? -1 : 1;
+          const next = cal.shifts[(pos + dir + cal.shifts.length) % cal.shifts.length];
+          cal.cycle[idx] = next.id;
+          save();
+          renderDynamic();
+          renderCycleStrip();
+        });
+        cell.appendChild(btn);
+
+        if (cal.cycle.length > 1) {
+          const rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'rm';
+          rm.textContent = '×';
+          rm.title = '删除周期中这一天';
+          rm.addEventListener('click', () => {
+            cal.cycle.splice(idx, 1);
+            cal.templateId = 'custom';
+            save();
+            renderDynamic();
+            renderSettings();
+          });
+          cell.appendChild(rm);
+        }
+        el.cycleStrip.appendChild(cell);
+      });
+      el.cycleLenHint.textContent = '共 ' + cal.cycle.length + ' 天一循环';
+    }
+
+    function renderShiftList() {
+      const cal = activeCal();
+      el.shiftList.innerHTML = '';
+      cal.shifts.forEach((sh, idx) => {
+        const row = document.createElement('div');
+        row.className = 'shift-row';
+        row.innerHTML =
+          '<input type="color" value="' + esc(sh.color) + '" aria-label="班次颜色">' +
+          '<input type="text" class="name-input" value="' + esc(sh.name) + '" maxlength="10" placeholder="班次名" aria-label="班次名称">' +
+          '<input type="text" class="short-input" value="' + esc(sh.short) + '" maxlength="2" placeholder="简称" aria-label="日历简称">' +
+          '<input type="time" class="start-input" value="' + esc(sh.start) + '" aria-label="开始时间">' +
+          '<input type="time" class="end-input" value="' + esc(sh.end) + '" aria-label="结束时间">' +
+          '<label class="rest-label"><input type="checkbox" class="rest-input"' + (sh.isRest ? ' checked' : '') + '> 休息</label>' +
+          '<button class="row-del" type="button" title="删除班次"' + (cal.shifts.length <= 1 ? ' disabled' : '') + '>×</button>';
+
+        const colorIn = row.querySelector('input[type="color"]');
+        const nameIn = row.querySelector('.name-input');
+        const shortIn = row.querySelector('.short-input');
+        const startIn = row.querySelector('.start-input');
+        const endIn = row.querySelector('.end-input');
+        const restIn = row.querySelector('.rest-input');
+
+        const commit = (refreshCycle) => {
+          cal.templateId = 'custom';
+          save();
+          renderDynamic();
+          if (refreshCycle) renderCycleStrip();
+        };
+        colorIn.addEventListener('input', () => { sh.color = colorIn.value; commit(true); });
+        nameIn.addEventListener('input', () => { sh.name = nameIn.value || '班次'; commit(false); });
+        shortIn.addEventListener('input', () => { sh.short = shortIn.value.slice(0, 2) || sh.name.slice(0, 2); commit(true); });
+        startIn.addEventListener('input', () => { sh.start = startIn.value; commit(false); });
+        endIn.addEventListener('input', () => { sh.end = endIn.value; commit(false); });
+        restIn.addEventListener('change', () => { sh.isRest = restIn.checked; commit(false); });
+        row.querySelector('.row-del').addEventListener('click', () => {
+          if (cal.shifts.length <= 1) return;
+          cal.shifts.splice(idx, 1);
+          const fallback = cal.shifts[0].id;
+          cal.cycle = cal.cycle.map(id => id === sh.id ? fallback : id);
+          Object.keys(cal.overrides).forEach(k => {
+            if (cal.overrides[k].shiftId === sh.id) cal.overrides[k].shiftId = fallback;
+          });
+          cal.templateId = 'custom';
+          save();
+          renderDynamic();
+          renderSettings();
+        });
+        el.shiftList.appendChild(row);
+      });
+    }
+
+    // ---------- 渲染：月历与统计 ----------
+    function renderHolidayBar(y, m) {
+      if (!state.showHolidays) {
+        el.holidayBar.hidden = true;
+        el.holidayBar.innerHTML = '';
+        return;
+      }
+      const info = holidayMonthInfo(y, m);
+      if (!info.holidays.length && !info.makeups.length) {
+        if (!HOLIDAY_DATA[y]) {
+          el.holidayBar.hidden = false;
+          el.holidayBar.innerHTML = '<span class="hb-seg"><i class="hb-dot holiday"></i>' + y +
+            ' 年放假安排暂未收录（已收录 2025–2027 年国务院办公厅通知）</span>';
+        } else {
+          el.holidayBar.hidden = true;
+          el.holidayBar.innerHTML = '';
+        }
+        return;
+      }
+      let html = '';
+      info.holidays.forEach(h => {
+        html += '<span class="hb-seg"><i class="hb-dot holiday"></i>' + esc(h.name) +
+          ' ' + esc(h.rangeText) + '（' + h.total + ' 天）</span>';
+      });
+      info.makeups.forEach(mk => {
+        html += '<span class="hb-seg"><i class="hb-dot makeup"></i>' + esc(mk.dateText) +
+          ' 调休上班（' + esc(mk.name) + '）</span>';
+      });
+      html += '<span class="hb-note">依据国务院办公厅放假通知 · 不改变自定义排班</span>';
+      el.holidayBar.hidden = false;
+      el.holidayBar.innerHTML = html;
     }
 
     function renderCalendar() {
-      const year = currentDate.getFullYear();
-      const month = currentDate.getMonth();
+      const y = state.viewYear, m = state.viewMonth;
       const today = new Date();
+      el.monthTitle.textContent = y + '年 ' + (m + 1) + '月';
 
-      document.getElementById('monthTitle').textContent =
-        year + '年 ' + (month + 1) + '月';
+      // 图例
+      el.legend.innerHTML = '';
+      const legendCals = state.overview ? state.calendars : [activeCal()];
+      legendCals.forEach(cal => {
+        cal.shifts.forEach(sh => {
+          const item = document.createElement('span');
+          item.className = 'legend-item';
+          const label = state.overview ? (cal.name + ' · ' + sh.name) : sh.name;
+          item.innerHTML = '<i class="legend-dot" style="background:' + esc(sh.color) + '"></i>' + esc(label) +
+            (sh.start && sh.end ? '<span class="legend-time">' + esc(sh.start) + '-' + esc(sh.end) + '</span>' : '');
+          el.legend.appendChild(item);
+        });
+      });
+      if (state.showHolidays) {
+        [['节假日', 'var(--danger)'], ['调休上班', '#f59e0b']].forEach(pair => {
+          const item = document.createElement('span');
+          item.className = 'legend-item';
+          item.innerHTML = '<i class="legend-dot" style="background:' + pair[1] + '"></i>' + pair[0];
+          el.legend.appendChild(item);
+        });
+      }
+      renderHolidayBar(y, m);
 
-      const firstDay = new Date(year, month, 1);
-      // 周一为第一列：把 getDay()(0=周日..6=周六) 映射到周一起始(0=周一..6=周日)
+      const firstDay = new Date(y, m, 1);
       let firstDayIdx = firstDay.getDay() - 1;
       if (firstDayIdx < 0) firstDayIdx = 6;
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const daysInPrevMonth = new Date(y, m, 0).getDate();
 
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const daysInPrevMonth = new Date(year, month, 0).getDate();
-
-      const tbody = document.getElementById('calendarBody');
-      tbody.innerHTML = '';
-
-      let day = 1;
-      let nextMonthDay = 1;
-      let cellCount = 0;
-      let monthWorkSatCount = 0; // 本月补班周六数
+      el.calendarBody.innerHTML = '';
+      let day = 1, nextMonthDay = 1, cellCount = 0;
 
       for (let row = 0; row < 6; row++) {
         const tr = document.createElement('tr');
@@ -496,86 +1470,423 @@
           const td = document.createElement('td');
           const cell = document.createElement('div');
           cell.className = 'day-cell';
-
-          let cellDate;
-          let displayDay;
-          let isOtherMonth = false;
+          cell.setAttribute('role', 'button');
+          cell.tabIndex = 0;
+          let cellDate, displayDay, isOtherMonth = false;
 
           if (cellCount < firstDayIdx) {
             displayDay = daysInPrevMonth - (firstDayIdx - 1 - cellCount);
-            cellDate = new Date(year, month - 1, displayDay);
+            cellDate = new Date(y, m - 1, displayDay);
             isOtherMonth = true;
           } else if (day <= daysInMonth) {
             displayDay = day;
-            cellDate = new Date(year, month, displayDay);
+            cellDate = new Date(y, m, displayDay);
             day++;
           } else {
             displayDay = nextMonthDay;
-            cellDate = new Date(year, month + 1, displayDay);
+            cellDate = new Date(y, m + 1, displayDay);
             nextMonthDay++;
             isOtherMonth = true;
           }
 
           if (isOtherMonth) cell.classList.add('other-month');
-          if (isSameDay(cellDate, today)) cell.classList.add('today');
+          const isToday = fmtDate(cellDate) === fmtDate(today);
+          if (isToday) cell.classList.add('today');
+          const key = fmtDate(cellDate);
+          const hi = state.showHolidays ? holidayInfo(cellDate) : null;
+          const holTag = hi
+            ? '<span class="hol-tag' + (hi.type === 'makeup' ? ' makeup' : '') + '" title="' +
+              esc(hi.type === 'holiday' ? (hi.name + ' · ' + hi.rangeText) : hi.name) + '">' +
+              esc(hi.type === 'holiday' ? hi.label : '调休') + '</span>'
+            : '';
 
-          const jsDay = cellDate.getDay(); // 0=周日 6=周六
-          const big = isBigWeek(cellDate);
-          const isSaturday = jsDay === 6;
-          const isSunday = jsDay === 0;
-          const isRest = isSunday || (big && isSaturday);
-
-          let tag = '';
-          if (isRest) {
-            cell.classList.add('rest');
-            tag = '休';
-          } else if (isSaturday) {
-            // 小周周六 = 补班
-            cell.classList.add('work-sat');
-            tag = '班';
-            if (!isOtherMonth) monthWorkSatCount++;
+          if (state.overview) {
+            let rows = '';
+            state.calendars.slice(0, 3).forEach(cal => {
+              const sh = effectiveShift(cal, cellDate);
+              rows += '<div class="overview-row"><span class="ov-name">' + esc(cal.name) + '</span>' +
+                '<span class="ov-pill" style="background:' + esc(sh.color) + '">' + esc(sh.short) + '</span></div>';
+            });
+            if (state.calendars.length > 3) rows += '<div class="overview-more">+' + (state.calendars.length - 3) + ' 人</div>';
+            cell.innerHTML = '<div class="day-top"><span class="day-num">' + displayDay + '</span>' +
+              (isToday ? '<span class="today-pill">今</span>' : '') + '</div>' +
+              holTag +
+              '<div class="overview-list">' + rows + '</div>';
+          } else {
+            const cal = activeCal();
+            const sh = effectiveShift(cal, cellDate);
+            const ov = cal.overrides[key];
+            cell.classList.add('colored');
+            cell.style.background = sh.color;
+            const marks = (ov && ov.note ? '<span title="有备注">✎</span>' : '') +
+              (ov && ov.shiftId ? '<span title="手动改班">●</span>' : '');
+            cell.innerHTML = '<div class="day-top"><span><span class="day-num">' + displayDay + '</span>' +
+              (isToday ? '<span class="today-pill">今</span>' : '') + '</span>' +
+              '<span class="day-marks">' + marks + '</span></div>' +
+              holTag +
+              '<div class="day-shift"><span class="sh-name">' + esc(sh.short || sh.name) + '</span>' +
+              (sh.start && sh.end ? '<span class="sh-time">' + esc(sh.start) + '</span>' : '') + '</div>';
+            cell.title = cal.name + ' · ' + sh.name +
+              (hi ? (hi.type === 'holiday' ? (' · ' + hi.name + '（' + hi.rangeText + '）') : (' · 调休上班（' + hi.name + '）')) : '') +
+              (ov && ov.note ? ' · 备注：' + ov.note : '');
           }
 
-          cell.innerHTML =
-            '<div class="day-num">' + displayDay + '</div>' +
-            '<div class="day-tag">' + tag + '</div>';
-
+          cell.addEventListener('click', () => openDayModal(key));
+          cell.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDayModal(key); }
+          });
           td.appendChild(cell);
           tr.appendChild(td);
           cellCount++;
         }
-        tbody.appendChild(tr);
+        el.calendarBody.appendChild(tr);
+      }
+      renderStats();
+    }
+
+    function renderStats() {
+      const cal = activeCal();
+      const y = state.viewYear, m = state.viewMonth;
+      const days = new Date(y, m + 1, 0).getDate();
+      const counts = {};
+      let workDays = 0, restDays = 0, hours = 0;
+
+      for (let d = 1; d <= days; d++) {
+        const sh = effectiveShift(cal, new Date(y, m, d));
+        counts[sh.id] = (counts[sh.id] || 0) + 1;
+        if (sh.isRest) restDays++;
+        else { workDays++; hours += shiftHours(sh); }
       }
 
-      document.getElementById('monthSummary').innerHTML =
-        '本月共 <span>' + monthWorkSatCount + '</span> 个补班日（小周周六）';
+      let html = '<div class="stats-head"><span><strong>' + esc(cal.name) + '</strong> · ' + (m + 1) + '月统计</span>' +
+        '<span>出勤 <strong>' + workDays + '</strong> 天 · 休息 <strong>' + restDays + '</strong> 天 · 工时约 <strong>' +
+        (Math.round(hours * 10) / 10) + '</strong> 小时</span></div><div class="stats-bars">';
+      cal.shifts.forEach(sh => {
+        const c = counts[sh.id] || 0;
+        const pct = Math.round(c / days * 100);
+        html += '<div class="stat-row"><span class="stat-name">' + esc(sh.name) + '</span>' +
+          '<div class="stat-track"><div class="stat-fill" style="width:' + pct + '%;background:' + esc(sh.color) + '"></div></div>' +
+          '<span class="stat-val">' + c + ' 天</span></div>';
+      });
+      html += '</div>';
+      el.statsArea.innerHTML = html;
     }
 
-    function changeMonth(delta) {
-      currentDate.setMonth(currentDate.getMonth() + delta);
+    function renderDynamic() {
+      renderTodayCard();
+      renderTabs();
       renderCalendar();
     }
 
-    function goToday() {
-      currentDate = new Date();
-      // 同时把起始周重置为今天所在周
+    // ---------- 单日编辑弹窗 ----------
+    let modalDateKey = null;
+    function openDayModal(key) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+      modalDateKey = key;
+      renderDayModal();
+      el.dayModal.hidden = false;
+    }
+    function closeDayModal() {
+      el.dayModal.hidden = true;
+      modalDateKey = null;
+    }
+
+    function renderDayModal() {
+      const d = parseDate(modalDateKey);
+      const title = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK_NAMES[d.getDay()];
+      const cals = state.overview ? state.calendars : [activeCal()];
+      let html = '<div class="modal-head"><h3>' + title + '</h3>' +
+        '<button class="modal-close" type="button" data-close="1" aria-label="关闭">×</button></div>';
+      if (state.showHolidays) {
+        const hi = holidayInfo(d);
+        if (hi) {
+          const text = hi.type === 'holiday'
+            ? (hi.name + (hi.label !== hi.short ? '（' + hi.label + '）' : '') + ' · 假期第 ' + hi.index + '/' + hi.total + ' 天（' + hi.rangeText + '）')
+            : ('调休上班日 · ' + hi.name);
+          html += '<div class="modal-holiday' + (hi.type === 'makeup' ? ' makeup' : '') + '">' + esc(text) + '</div>';
+        }
+      }
+
+      cals.forEach(cal => {
+        const ov = cal.overrides[modalDateKey] || {};
+        const currentId = effectiveShiftId(cal, d);
+        html += '<div class="edit-block"><div class="edit-block-title">' + esc(cal.name) +
+          '<span class="auto-tag">' + (ov.shiftId ? '已手动改班' : '按周期自动排班') + '</span></div><div class="shift-choices" data-cal="' + esc(cal.id) + '">';
+        cal.shifts.forEach(sh => {
+          html += '<button type="button" class="shift-choice' + (sh.id === currentId ? ' selected' : '') +
+            '" data-shift="' + esc(sh.id) + '" style="background:' + esc(sh.color) + '">' +
+            esc(sh.name) + (sh.start && sh.end ? '<span class="sc-time">' + esc(sh.start) + '-' + esc(sh.end) + '</span>' : '') + '</button>';
+        });
+        html += '</div><textarea class="note-input" placeholder="当天备注（可选）" data-note-cal="' + esc(cal.id) + '">' +
+          esc(ov.note || '') + '</textarea><div class="edit-actions">' +
+          '<button type="button" class="btn" data-reset-cal="' + esc(cal.id) + '"' + (ov.shiftId ? '' : ' disabled') + '>恢复自动排班</button></div></div>';
+      });
+      html += '<div class="edit-actions"><button type="button" class="btn primary" data-close="1">完成</button></div>';
+      el.dayModalBox.innerHTML = html;
+
+      el.dayModalBox.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeDayModal));
+
+      el.dayModalBox.querySelectorAll('.shift-choices').forEach(group => {
+        const cal = state.calendars.find(c => c.id === group.dataset.cal);
+        group.querySelectorAll('.shift-choice').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const ov = { ...(cal.overrides[modalDateKey] || {}), shiftId: btn.dataset.shift };
+            cal.overrides[modalDateKey] = ov;
+            save();
+            renderDynamic();
+            renderDayModal();
+          });
+        });
+      });
+
+      el.dayModalBox.querySelectorAll('[data-note-cal]').forEach(area => {
+        const cal = state.calendars.find(c => c.id === area.dataset.noteCal);
+        area.addEventListener('input', () => {
+          const ov = { ...(cal.overrides[modalDateKey] || {}) };
+          if (area.value.trim()) ov.note = area.value.trim();
+          else delete ov.note;
+          if (ov.shiftId || ov.note) cal.overrides[modalDateKey] = ov;
+          else delete cal.overrides[modalDateKey];
+          save();
+          renderDynamic();
+        });
+      });
+
+      el.dayModalBox.querySelectorAll('[data-reset-cal]').forEach(btn => {
+        const cal = state.calendars.find(c => c.id === btn.dataset.resetCal);
+        btn.addEventListener('click', () => {
+          const ov = cal.overrides[modalDateKey];
+          if (!ov) return;
+          delete ov.shiftId;
+          if (!ov.note) delete cal.overrides[modalDateKey];
+          save();
+          renderDynamic();
+          renderDayModal();
+        });
+      });
+    }
+
+    // ---------- 命名弹窗 ----------
+    let nameModalCallback = null;
+    function openNameModal(title, initial, cb) {
+      el.nameModalTitle.textContent = title;
+      el.nameModalInput.value = initial || '';
+      nameModalCallback = cb;
+      el.nameModal.hidden = false;
+      setTimeout(() => el.nameModalInput.focus(), 30);
+    }
+    function closeNameModal() {
+      el.nameModal.hidden = true;
+      nameModalCallback = null;
+    }
+    function confirmNameModal() {
+      const val = el.nameModalInput.value.trim();
+      if (!val) { showToast('请输入名称'); return; }
+      const cb = nameModalCallback;
+      closeNameModal();
+      if (cb) cb(val);
+    }
+
+    // ---------- 导出与导入 ----------
+    function exportCSV() {
+      const y = state.viewYear, m = state.viewMonth;
+      const days = new Date(y, m + 1, 0).getDate();
+      const cals = state.overview ? state.calendars : [activeCal()];
+      const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const withHol = state.showHolidays;
+      const rows = [];
+      rows.push(['日期', '星期', ...(withHol ? ['节假日'] : []), ...cals.map(c => c.name), ...(cals.length === 1 ? ['备注'] : [])]);
+      for (let d = 1; d <= days; d++) {
+        const date = new Date(y, m, d);
+        const key = fmtDate(date);
+        const hi = withHol ? holidayInfo(date) : null;
+        const holText = hi ? (hi.type === 'holiday' ? hi.name : ('调休上班（' + hi.name + '）')) : '';
+        const row = [key, WEEK_NAMES[date.getDay()], ...(withHol ? [holText] : [])];
+        cals.forEach(c => row.push(effectiveShift(c, date).name));
+        if (cals.length === 1) row.push((cals[0].overrides[key] && cals[0].overrides[key].note) || '');
+        rows.push(row);
+      }
+      download(y + '-' + pad(m + 1) + '-排班表.csv', '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+      showToast('已导出本月 CSV 排班表');
+    }
+
+    function icsEsc(s) {
+      return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    }
+
+    function exportICS() {
+      const cal = activeCal();
       const today = new Date();
-      document.getElementById('startDate').value =
-        today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
-      startMonday = getMonday(today);
-      renderCalendar();
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//WorkBuddy//Shift Calendar//CN', 'CALSCALE:GREGORIAN'];
+      for (let i = 0; i < 90; i++) {
+        const d = addDays(today, i);
+        const sh = effectiveShift(cal, d);
+        const ov = cal.overrides[fmtDate(d)] || {};
+        const dt = fmtDate(d).replace(/-/g, '');
+        const hi = state.showHolidays ? holidayInfo(d) : null;
+        const holText = hi ? (hi.type === 'holiday' ? (hi.name + '（' + hi.rangeText + '）') : ('调休上班：' + hi.name)) : '';
+        const desc = [holText, ov.note, sh.start && sh.end ? sh.start + '-' + sh.end : ''].filter(Boolean).join(' / ');
+        lines.push('BEGIN:VEVENT', 'UID:' + uid('shift') + '@local', 'DTSTAMP:' + stamp);
+        if (sh.start && sh.end) {
+          const st = dt + 'T' + sh.start.replace(':', '') + '00';
+          const overnight = sh.end === '24:00' || sh.end <= sh.start;
+          const endDt = overnight ? fmtDate(addDays(d, 1)).replace(/-/g, '') : dt;
+          const endTime = sh.end === '24:00' ? '000000' : sh.end.replace(':', '') + '00';
+          lines.push('DTSTART:' + st, 'DTEND:' + endDt + 'T' + endTime);
+        } else {
+          lines.push('DTSTART;VALUE=DATE:' + dt, 'DTEND;VALUE=DATE:' + fmtDate(addDays(d, 1)).replace(/-/g, ''));
+        }
+        lines.push('SUMMARY:' + icsEsc(cal.name + ' ' + sh.name));
+        if (desc) lines.push('DESCRIPTION:' + icsEsc(desc));
+        lines.push('END:VEVENT');
+      }
+      lines.push('END:VCALENDAR');
+      download('排班日历-未来90天.ics', lines.join('\r\n'), 'text/calendar;charset=utf-8');
+      showToast('已导出未来 90 天 .ics 日历文件');
     }
 
-    function init() {
-      const today = new Date();
-      document.getElementById('startDate').value =
-        today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
-      startMonday = getMonday(today);
-      baseIsBig = true;
-      renderCalendar();
+    function exportBackup() {
+      download('排班日历备份-' + fmtDate(new Date()) + '.json', JSON.stringify(state, null, 2), 'application/json;charset=utf-8');
+      showToast('已导出备份文件');
     }
 
-    window.onload = init;
+    function importBackup(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = normalizeState(JSON.parse(reader.result));
+          state = parsed;
+          save();
+          renderDynamic();
+          renderSettings();
+          showToast('导入成功，共 ' + state.calendars.length + ' 本排班');
+        } catch (e) {
+          showToast('导入失败：文件格式不正确');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    // ---------- 事件绑定 ----------
+    $('prevMonthBtn').addEventListener('click', () => {
+      state.viewMonth--;
+      if (state.viewMonth < 0) { state.viewMonth = 11; state.viewYear--; }
+      save(); renderCalendar();
+    });
+    $('nextMonthBtn').addEventListener('click', () => {
+      state.viewMonth++;
+      if (state.viewMonth > 11) { state.viewMonth = 0; state.viewYear++; }
+      save(); renderCalendar();
+    });
+    $('goTodayBtn').addEventListener('click', () => {
+      const now = new Date();
+      state.viewYear = now.getFullYear();
+      state.viewMonth = now.getMonth();
+      save(); renderCalendar();
+    });
+
+    el.settingsBtn.addEventListener('click', () => {
+      el.settingsPanel.hidden = !el.settingsPanel.hidden;
+      el.settingsBtn.classList.toggle('active', !el.settingsPanel.hidden);
+      if (!el.settingsPanel.hidden) renderSettings();
+    });
+    el.overviewBtn.addEventListener('click', () => {
+      state.overview = !state.overview;
+      save(); renderDynamic();
+    });
+    el.holidayBtn.addEventListener('click', () => {
+      state.showHolidays = !state.showHolidays;
+      save(); renderDynamic();
+      showToast(state.showHolidays ? '已显示节假日与调休信息' : '已隐藏节假日信息');
+    });
+
+    el.startDate.addEventListener('change', () => {
+      if (!parseDate(el.startDate.value)) return;
+      activeCal().startDate = el.startDate.value;
+      save(); renderDynamic();
+    });
+    el.weekBaseGroup.addEventListener('change', () => {
+      const base = el.weekBaseGroup.querySelector('input:checked').value;
+      activeCal().offset = base === 'small' ? 7 : 0;
+      save(); renderDynamic();
+    });
+    el.cycleOffset.addEventListener('input', () => {
+      activeCal().offset = Math.max(0, Number(el.cycleOffset.value) || 0);
+      save(); renderDynamic();
+    });
+
+    $('addCycleDay').addEventListener('click', () => {
+      const cal = activeCal();
+      cal.cycle.push(cal.cycle[cal.cycle.length - 1] || cal.shifts[0].id);
+      cal.templateId = 'custom';
+      save(); renderDynamic(); renderSettings();
+    });
+    $('popCycleDay').addEventListener('click', () => {
+      const cal = activeCal();
+      if (cal.cycle.length <= 1) return;
+      cal.cycle.pop();
+      cal.templateId = 'custom';
+      save(); renderDynamic(); renderSettings();
+    });
+    $('addShiftBtn').addEventListener('click', () => {
+      const cal = activeCal();
+      if (cal.shifts.length >= 10) { showToast('最多支持 10 个班次'); return; }
+      const used = new Set(cal.shifts.map(s => s.color));
+      const color = PALETTE.find(c => !used.has(c)) || PALETTE[cal.shifts.length % PALETTE.length];
+      const sh = { id: uid('s'), name: '新班次', short: '新', color, start: '', end: '', isRest: false };
+      cal.shifts.push(sh);
+      cal.templateId = 'custom';
+      save(); renderDynamic(); renderSettings();
+    });
+
+    $('renameCalBtn').addEventListener('click', () => {
+      const val = el.calNameInput.value.trim();
+      if (!val) { showToast('请输入名称'); return; }
+      activeCal().name = val.slice(0, 16);
+      el.calNameInput.value = activeCal().name;
+      save(); renderDynamic();
+      showToast('已重命名');
+    });
+    $('deleteCalBtn').addEventListener('click', () => {
+      if (state.calendars.length <= 1) return;
+      const cal = activeCal();
+      if (!confirm('确定删除排班本「' + cal.name + '」及其所有排班数据吗？')) return;
+      state.calendars = state.calendars.filter(c => c.id !== cal.id);
+      state.activeId = state.calendars[0].id;
+      save(); renderDynamic(); renderSettings();
+      showToast('已删除排班本');
+    });
+
+    $('csvBtn').addEventListener('click', exportCSV);
+    $('icsBtn').addEventListener('click', exportICS);
+    $('backupBtn').addEventListener('click', exportBackup);
+    $('importBtn').addEventListener('click', () => el.importFile.click());
+    el.importFile.addEventListener('change', () => {
+      if (el.importFile.files && el.importFile.files[0]) importBackup(el.importFile.files[0]);
+      el.importFile.value = '';
+    });
+    $('printBtn').addEventListener('click', () => window.print());
+
+    el.dayModal.addEventListener('click', e => { if (e.target === el.dayModal) closeDayModal(); });
+    el.nameModal.addEventListener('click', e => { if (e.target === el.nameModal) closeNameModal(); });
+    $('nameModalClose').addEventListener('click', closeNameModal);
+    $('nameModalCancel').addEventListener('click', closeNameModal);
+    $('nameModalOk').addEventListener('click', confirmNameModal);
+    el.nameModalInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') confirmNameModal();
+      if (e.key === 'Escape') closeNameModal();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (!el.dayModal.hidden) closeDayModal();
+        if (!el.nameModal.hidden) closeNameModal();
+      }
+    });
+
+    // ---------- 初始化 ----------
+    renderDynamic();
+    renderSettings();
   </script>
 </body>
 
